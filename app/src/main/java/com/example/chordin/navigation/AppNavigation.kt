@@ -1,0 +1,201 @@
+package com.example.chordin.navigation
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.chordin.core.ui.StatusBarIcons
+import com.example.chordin.core.ui.Tab
+import com.example.chordin.data.AppState
+import com.example.chordin.data.AuthRepository
+import com.example.chordin.data.DemoConfig
+import com.example.chordin.data.Practice
+import com.example.chordin.data.SampleData
+import com.example.chordin.data.Song
+import com.example.chordin.feature.auth.AuthScreen
+import com.example.chordin.feature.home.HomeScreen
+import com.example.chordin.feature.learn.CalibrationScreen
+import com.example.chordin.feature.learn.CameraPermissionScreen
+import com.example.chordin.feature.learn.CameraScreen
+import com.example.chordin.feature.learn.LearnScreen
+import com.example.chordin.feature.learn.SongFinishedScreen
+import com.example.chordin.feature.learn.TrackerErrorScreen
+import com.example.chordin.feature.learn.hasCameraPermission
+import com.example.chordin.feature.library.ChordDetailScreen
+import com.example.chordin.feature.library.LibraryScreen
+import com.example.chordin.feature.plus.SubscribeScreen
+import com.example.chordin.feature.plus.SubscribeSuccessScreen
+import com.example.chordin.feature.profile.ProfileScreen
+import com.example.chordin.feature.song.SongDetailScreen
+import com.example.chordin.feature.splash.SplashScreen
+
+@Composable
+fun AppNavigation() {
+    val state = rememberSaveable(saver = AppState.Saver) { AppState() }
+    val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator(listOf(Route.Splash)) }
+    val holder = rememberSaveableStateHolder()
+    val context = LocalContext.current
+
+    fun startPractice(practice: Practice) {
+        val next = when {
+            !DemoConfig.HAND_TRACKER_AVAILABLE -> Route.TrackerError
+            context.hasCameraPermission() -> Route.Calibration(practice)
+            else -> Route.CameraPermission(practice)
+        }
+        navigator.push(next)
+    }
+
+    fun openSong(song: Song) {
+        when {
+            song.premium && !state.premium -> navigator.push(Route.Subscribe(song.id))
+            song.premium -> navigator.push(Route.SongDetail(song.id))
+            else -> startPractice(Practice(songId = song.id))
+        }
+    }
+
+    val route = navigator.current
+    BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
+    StatusBarIcons(
+        light = route == Route.Splash || route is Route.Calibration || route is Route.Camera,
+    )
+
+    // Buang state halaman yang sudah ditutup
+    val keys = navigator.keys
+    var previousKeys by remember { mutableStateOf(keys) }
+    LaunchedEffect(keys) {
+        (previousKeys - keys.toSet()).forEach { holder.removeState(it) }
+        previousKeys = keys
+    }
+
+    holder.SaveableStateProvider(keys.last()) {
+        when (route) {
+            Route.Splash -> SplashScreen(
+                onReady = {
+                    val account = AuthRepository.currentAccount()
+                    if (account == null) {
+                        state.logout()
+                        navigator.reset(Route.Auth)
+                    } else {
+                        state.signIn(account)
+                        navigator.reset(Route.Home)
+                    }
+                },
+            )
+
+            Route.Auth -> AuthScreen(
+                onSuccess = {
+                    state.signIn(it)
+                    navigator.reset(Route.Home)
+                },
+            )
+
+            Route.Home -> HomeScreen(
+                state = state,
+                onTab = navigator::openTab,
+                onChord = { navigator.push(Route.ChordDetail(it)) },
+                onSong = { openSong(it) },
+                onContinue = { startPractice(Practice(chordName = "Am")) },
+            )
+
+            Route.Library -> LibraryScreen(
+                premium = state.premium,
+                onTab = navigator::openTab,
+                onChord = { navigator.push(Route.ChordDetail(it)) },
+            )
+
+            is Route.ChordDetail -> ChordDetailScreen(
+                chord = SampleData.chord(route.name),
+                onBack = navigator::pop,
+                onPractice = { startPractice(Practice(chordName = route.name)) },
+            )
+
+            is Route.SongDetail -> SongDetailScreen(
+                song = SampleData.song(route.id),
+                onBack = navigator::pop,
+                onChord = { navigator.push(Route.ChordDetail(it)) },
+                onPractice = { startPractice(Practice(songId = route.id)) },
+            )
+
+            is Route.Subscribe -> if (state.premium) {
+                // Rute Subscribe untuk user Premium langsung ke Home
+                LaunchedEffect(Unit) { navigator.reset(Route.Home) }
+            } else {
+                SubscribeScreen(
+                    onTab = navigator::openTab,
+                    onBack = navigator::pop,
+                    onSubscribed = {
+                        // Ganti rute dulu supaya pengalihan Premium di atas tidak terpicu
+                        navigator.replace(Route.SubscribeSuccess(route.songId))
+                        state.premium = true
+                    },
+                )
+            }
+
+            is Route.SubscribeSuccess -> {
+                // Berlangganan dari tab Plus mengarah ke lagu Premium pertama (sesuai desain)
+                val song = SampleData.song(route.songId ?: "sial")
+                SubscribeSuccessScreen(
+                    songTitle = song.title,
+                    onContinue = { navigator.reset(Route.Home, Route.SongDetail(song.id)) },
+                )
+            }
+
+            Route.Profile -> ProfileScreen(
+                state = state,
+                onTab = navigator::openTab,
+                onLogout = {
+                    AuthRepository.logout()
+                    state.logout()
+                    navigator.reset(Route.Auth)
+                },
+            )
+
+            is Route.Learn -> LearnScreen(
+                premium = state.premium,
+                initialSheet = route.sheet,
+                onTab = navigator::openTab,
+                onPractice = { startPractice(it) },
+                onPremiumSong = { navigator.push(Route.Subscribe(it.id)) },
+            )
+
+            is Route.CameraPermission -> CameraPermissionScreen(
+                onBack = navigator::pop,
+                onGranted = { navigator.replace(Route.Calibration(route.practice)) },
+            )
+
+            is Route.Calibration -> CalibrationScreen(
+                onClose = navigator::pop,
+                onStart = { navigator.replace(Route.Camera(route.practice)) },
+            )
+
+            is Route.Camera -> CameraScreen(
+                practice = route.practice,
+                onClose = navigator::pop,
+                onRecalibrate = { navigator.replace(Route.Calibration(it)) },
+                onOtherChord = { navigator.reset(Route.Home, Route.Learn(PickSheet.Chord)) },
+                onSongFinished = { id, results -> navigator.replace(Route.SongFinished(id, results)) },
+            )
+
+            is Route.SongFinished -> SongFinishedScreen(
+                song = SampleData.song(route.songId),
+                results = route.results,
+                onRepeat = {
+                    navigator.replace(Route.Calibration(Practice(songId = route.songId)))
+                },
+                onHome = { navigator.reset(Route.Home) },
+            )
+
+            Route.TrackerError -> TrackerErrorScreen(
+                onBack = navigator::pop,
+                onLibrary = { navigator.openTab(Tab.Library) },
+                onHome = { navigator.reset(Route.Home) },
+            )
+        }
+    }
+}

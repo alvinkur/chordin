@@ -1,0 +1,21 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Kotlin build cache
+.kotlin/
+
+# Backup manual, bukan bagian source
+/backup-sebelum-install/
+
+# Kunci signing — jangan pernah di-commit
+*.jks
+*.keystore
+keystore.properties

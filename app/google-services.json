@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "102691946976",
+    "project_id": "chordin-app",
+    "storage_bucket": "chordin-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:102691946976:android:9e8c8f5e4583fd53deeb85",
+        "android_client_info": {
+          "package_name": "com.example.chordin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCB9ZrMN-GvKvrQaj42WmimkX9R8MECi9k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
