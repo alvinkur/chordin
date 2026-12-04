@@ -95,6 +95,11 @@ object AppColors {
     val Green = Color(0xFF3DDC97)
     val GreenText = Color(0xFF16A34A)
     val Red = Color(0xFFEF4444)
+    /** Warna tiap jari di diagram chord dan overlay kamera; rona sengaja berjauhan. */
+    val FingerIndex = Color(0xFF2F80ED)
+    val FingerMiddle = Color(0xFF27AE60)
+    val FingerRing = Color(0xFFF2994A)
+    val FingerPinky = Color(0xFFEB5757)
     val Fret = Color(0xFFB9B7C6)
     val Wood = Color(0xFF52382E)
     val Cream = Color(0xFFF1E8D4)
