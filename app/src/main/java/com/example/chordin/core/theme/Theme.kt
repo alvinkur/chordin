@@ -132,6 +132,8 @@ fun textStyle(
     fontWeight = weight,
     color = color,
     lineHeight = lineHeight.sp,
+    // Inter fitur cv08: "I" kapital berkait, supaya "ChordIn" tidak terbaca "Chordln"
+    fontFeatureSettings = "cv08",
 )
 
 /** Gaya kartu di desain: bayangan solid (tanpa blur), isi warna, dan garis tepi. */

@@ -1,6 +1,7 @@
 package com.example.chordin.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,24 +11,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.chordin.core.theme.AppColors
-import com.example.chordin.core.theme.AppIcons
 import com.example.chordin.core.theme.sticker
 import com.example.chordin.core.theme.textStyle
-import com.example.chordin.core.ui.AppButton
-import com.example.chordin.core.ui.SquareTile
 
 @Composable
 fun HomeSkeleton() {
@@ -59,31 +55,27 @@ fun HomeSkeleton() {
     }
 }
 
+/** Pemberitahuan saat katalog tidak bisa diambil dari server; data bawaan tetap tampil. */
 @Composable
-fun HomeError(onRetry: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 66.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+fun OfflineNotice(onRetry: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .sticker(RoundedCornerShape(16.dp), AppColors.RedSoft, borderColor = AppColors.Red, borderWidth = 1.dp)
+            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(width = 145.dp, height = 120.dp)) {
-            Box(Modifier.padding(top = 10.dp).size(109.dp).sticker(CircleShape, AppColors.Pink))
-            SquareTile(Modifier.align(Alignment.TopEnd), size = 95.dp, shadow = 5.dp) {
-                Icon(AppIcons.Note, null, Modifier.size(46.dp), tint = AppColors.Muted)
-            }
-        }
-        Spacer(Modifier.height(24.dp))
         Text(
-            "Daftar lagu gagal dimuat",
-            style = textStyle(26, FontWeight.ExtraBold, lineHeight = 32),
-            textAlign = TextAlign.Center,
+            "Tidak bisa terhubung ke server. Menampilkan katalog bawaan.",
+            style = textStyle(13, FontWeight.Medium, lineHeight = 18),
+            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.height(16.dp))
         Text(
-            "Koneksi ke server terputus. Cek internetmu, lalu muat ulang.",
-            style = textStyle(15, color = AppColors.Muted, lineHeight = 22),
-            textAlign = TextAlign.Center,
+            "Muat ulang",
+            style = textStyle(13, FontWeight.Bold, AppColors.Purple),
+            modifier = Modifier
+                .clickable(role = Role.Button, onClick = onRetry)
+                .minimumInteractiveComponentSize()
+                .padding(horizontal = 8.dp),
         )
-        Spacer(Modifier.height(18.dp))
-        AppButton("Muat ulang", onRetry, Modifier.width(220.dp), icon = AppIcons.Replay)
     }
 }

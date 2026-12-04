@@ -6,6 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 data class Repositories(
     val chords: ChordRepository = LocalChordRepository,
     val songs: SongRepository = LocalSongRepository,
+    val catalog: CatalogSource = LocalCatalog,
 )
 
 val LocalRepositories = staticCompositionLocalOf { Repositories() }

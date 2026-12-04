@@ -1,5 +1,11 @@
 package com.example.chordin.feature.library
 
+import com.example.chordin.data.soundedStrings
+import com.example.chordin.data.fretRange
+import com.example.chordin.data.fingerCount
+import com.example.chordin.core.ui.SectionTitle
+import com.example.chordin.core.ui.InfoItem
+import com.example.chordin.core.ui.InfoGrid
 import com.example.chordin.core.ui.chordNameSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,7 +84,26 @@ fun ChordDetailScreen(chord: Chord, onBack: () -> Unit, onPractice: () -> Unit) 
             LargeChordDiagram(chord)
             FingerLegend()
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
+        InfoGrid(
+            listOf(
+                InfoItem(AppIcons.Dot, "Jari dipakai", "${chord.fingerCount} jari", AppColors.Pink),
+                InfoItem(
+                    AppIcons.Frets, "Rentang fret",
+                    chord.fretRange.let { if (it.first == it.last) "Fret ${it.first}" else "Fret ${it.first}–${it.last}" },
+                    AppColors.Yellow,
+                ),
+                InfoItem(AppIcons.Strings, "Senar berbunyi", "${chord.soundedStrings} dari 6", AppColors.Blue),
+                InfoItem(
+                    AppIcons.Camera, "Latihan kamera",
+                    if (chord.isBarre) "Belum bisa" else "Bisa", AppColors.Green,
+                ),
+            ),
+        )
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Cara menjari")
+        Spacer(Modifier.height(10.dp))
         BodyText(chord.description, color = AppColors.Ink)
+        Spacer(Modifier.height(16.dp))
     }
 }

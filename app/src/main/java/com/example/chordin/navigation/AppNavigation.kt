@@ -1,5 +1,8 @@
 package com.example.chordin.navigation
 
+import com.example.chordin.data.RecentPractice
+import com.example.chordin.data.PracticeHistoryRepository
+import com.example.chordin.data.PracticeHistory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -60,6 +63,18 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
             // Abaikan hasil kalau pengguna sudah berganti/keluar saat data dibaca
             if (state.email == email) state.premium = premium
         }
+    }
+
+    // Riwayat latihan dimuat tiap akun berganti (juga setelah proses dipulihkan)
+    LaunchedEffect(state.email) {
+        if (state.email.isNotBlank()) state.recents = PracticeHistoryRepository.read(context, state.email)
+    }
+
+    fun recordPractice(entry: RecentPractice) {
+        val email = state.email
+        state.recents = PracticeHistory.merge(state.recents, entry)
+        val snapshot = state.recents
+        scope.launch { PracticeHistoryRepository.save(context, email, snapshot) }
     }
 
     // Tema tersimpan dimuat sekali saat aplikasi dibuka
@@ -135,7 +150,7 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 onTab = navigator::openTab,
                 onChord = { navigator.push(Route.ChordDetail(it)) },
                 onSong = { openSong(it) },
-                onContinue = { startPractice(Practice(chordName = "Am")) },
+                onContinue = { startPractice(PracticeHistory.toPractice(it)) },
             )
 
             Route.Library -> LibraryScreen(
@@ -207,9 +222,11 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
 
             is Route.Learn -> LearnScreen(
                 premium = state.premium,
+                recents = state.recents,
                 initialSheet = route.sheet,
                 onTab = navigator::openTab,
                 onPractice = { startPractice(it) },
+                onResume = { startPractice(PracticeHistory.toPractice(it)) },
                 onPremiumSong = { navigator.push(Route.Subscribe(it.id)) },
             )
 
@@ -233,6 +250,7 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 onOtherChord = { navigator.reset(Route.Home, Route.Learn(PickSheet.Chord)) },
                 onSongFinished = { id, results -> navigator.replace(Route.SongFinished(id, results)) },
                 onTrackerError = { navigator.replace(Route.TrackerError) },
+                onProgress = ::recordPractice,
             )
 
             is Route.SongFinished -> SongFinishedScreen(

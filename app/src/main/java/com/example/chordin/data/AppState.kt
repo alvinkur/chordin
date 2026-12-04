@@ -20,6 +20,9 @@ class AppState(
     var themeMode by mutableStateOf(themeMode)
     var homeLoaded by mutableStateOf(homeLoaded)
 
+    /** Riwayat latihan akun ini; dimuat dari DataStore setelah masuk, tidak ikut disimpan Saver. */
+    var recents by mutableStateOf<List<RecentPractice>>(emptyList())
+
     val firstName: String get() = name.trim().substringBefore(' ')
     val initials: String
         get() = name.split(' ').filter { it.isNotBlank() }.take(2)
@@ -35,6 +38,7 @@ class AppState(
         email = ""
         premium = DemoConfig.START_AS_PREMIUM
         homeLoaded = false
+        recents = emptyList()
     }
 
     companion object {

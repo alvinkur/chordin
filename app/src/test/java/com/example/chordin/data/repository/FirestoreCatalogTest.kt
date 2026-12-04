@@ -65,4 +65,27 @@ class FirestoreCatalogTest {
         catalog.apply(chordDocs("C"), emptyMap())
         assertEquals("Am", catalog.chord("Am").name)
     }
+
+    @Test
+    fun `status berawal Loading, jadi Ready setelah fetch`() {
+        val catalog = FirestoreCatalog()
+        assertEquals(CatalogState.Loading, catalog.state)
+        catalog.onFetched(chordDocs("C", "G"), emptyMap())
+        assertEquals(CatalogState.Ready, catalog.state)
+        assertEquals(listOf("C", "G"), catalog.chords.map { it.name })
+    }
+
+    @Test
+    fun `fetch gagal menandai Failed tanpa membuang data yang ada`() {
+        val catalog = FirestoreCatalog()
+        catalog.onFetchFailed()
+        assertEquals(CatalogState.Failed, catalog.state)
+        assertEquals(SampleData.chords, catalog.chords)
+
+        catalog.onFetched(chordDocs("C"), emptyMap())
+        assertEquals(CatalogState.Ready, catalog.state)
+        catalog.onFetchFailed()
+        assertEquals(CatalogState.Failed, catalog.state)
+        assertEquals(listOf("C"), catalog.chords.map { it.name })
+    }
 }

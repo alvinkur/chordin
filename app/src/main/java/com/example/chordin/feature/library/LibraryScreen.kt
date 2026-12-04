@@ -1,5 +1,9 @@
 package com.example.chordin.feature.library
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
+import com.example.chordin.data.matches
+import com.example.chordin.core.ui.SearchField
 import com.example.chordin.core.ui.chordNameSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
@@ -49,7 +53,9 @@ import com.example.chordin.data.repository.LocalRepositories
 @Composable
 fun LibraryScreen(premium: Boolean, onTab: (Tab) -> Unit, onChord: (String) -> Unit) {
     var filter by rememberSaveable { mutableStateOf<Level?>(null) }
-    val chords = LocalRepositories.current.chords.chords.filter { filter == null || it.level == filter }
+    var query by rememberSaveable { mutableStateOf("") }
+    val chords = LocalRepositories.current.chords.chords
+        .filter { (filter == null || it.level == filter) && it.matches(query) }
 
     TabScaffold(Tab.Library, premium, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -62,8 +68,10 @@ fun LibraryScreen(premium: Boolean, onTab: (Tab) -> Unit, onChord: (String) -> U
                 Column {
                     ScreenTitle("Chord Library")
                     Spacer(Modifier.height(14.dp))
-                    BodyText("Gratis semua. Pilih satu, langsung latihan.")
-                    Spacer(Modifier.height(14.dp))
+                    BodyText("Ketuk chord untuk melihat bentuk jarinya.")
+                    Spacer(Modifier.height(16.dp))
+                    SearchField(query, { query = it }, "Cari chord, mis. Am atau maj7")
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null, Level.Basic, Level.Intermediate).forEach { level ->
                             FilterChipItem(level?.label ?: "Semua", filter == level) { filter = level }
@@ -71,6 +79,32 @@ fun LibraryScreen(premium: Boolean, onTab: (Tab) -> Unit, onChord: (String) -> U
                     }
                     Spacer(Modifier.height(16.dp))
                     FingerLegend()
+                }
+            }
+            if (chords.isEmpty()) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            if (query.isBlank()) "Belum ada chord di tingkat ini."
+                            else "Tidak ada chord \"${query.trim()}\".",
+                            style = textStyle(16, FontWeight.Bold, lineHeight = 22),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text("Coba kata kunci lain atau ganti filter.", style = textStyle(14, color = AppColors.Muted))
+                        if (query.isNotBlank() || filter != null) {
+                            Text(
+                                "Hapus pencarian dan filter",
+                                style = textStyle(14, FontWeight.Bold, AppColors.Purple),
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) { query = ""; filter = null }
+                                    .minimumInteractiveComponentSize()
+                                    .padding(horizontal = 8.dp),
+                            )
+                        }
+                    }
                 }
             }
             items(chords.chunked(2)) { pair ->

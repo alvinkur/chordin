@@ -33,6 +33,14 @@ object AppIcons {
     val Card = icon("M20,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.9 21.1,4 20,4zM20,18H4v-6h16v6zM20,8H4V6h16v2z")
     val Info = icon("M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20z")
 
+    val Search = icon("M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z")
+    /** Tiga garis mendatar: fret. */
+    val Frets = icon("M3,5h18v2H3zM3,11h18v2H3zM3,17h18v2H3z")
+    /** Tiga garis tegak: senar. */
+    val Strings = icon("M5,3h2v18H5zM11,3h2v18h-2zM17,3h2v18h-2z")
+    /** Lingkaran penuh: satu jari di diagram. */
+    val Dot = icon("M12,12m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0")
+
     private fun icon(path: String): ImageVector =
         ImageVector.Builder(
             defaultWidth = 24.dp,

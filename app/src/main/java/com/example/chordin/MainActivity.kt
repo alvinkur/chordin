@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         catalog.start(seedOnSignIn = debuggable && intent.getBooleanExtra(EXTRA_SEED_CATALOG, false))
         setContent {
-            AppNavigation(Repositories(chords = catalog, songs = catalog))
+            AppNavigation(Repositories(chords = catalog, songs = catalog, catalog = catalog))
         }
     }
 

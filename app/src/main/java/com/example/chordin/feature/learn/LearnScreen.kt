@@ -1,5 +1,11 @@
 package com.example.chordin.feature.learn
 
+import com.example.chordin.data.repository.LocalRepositories
+import com.example.chordin.data.RecentPractice
+import com.example.chordin.data.PracticeKind
+import com.example.chordin.data.PracticeHistory
+import com.example.chordin.core.ui.chordNameSize
+import androidx.compose.runtime.remember
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -49,9 +55,11 @@ import com.example.chordin.navigation.PickSheet
 @Composable
 fun LearnScreen(
     premium: Boolean,
+    recents: List<RecentPractice>,
     initialSheet: PickSheet?,
     onTab: (Tab) -> Unit,
     onPractice: (Practice) -> Unit,
+    onResume: (RecentPractice) -> Unit,
     onPremiumSong: (Song) -> Unit,
 ) {
     var sheet by rememberSaveable { mutableStateOf(initialSheet) }
@@ -109,18 +117,33 @@ fun LearnScreen(
                 ) { Icon(AppIcons.Note, null, Modifier.size(30.dp), tint = AppColors.Ink) }
             }
             Spacer(Modifier.height(20.dp))
-            SectionTitle("Terakhir dilatih")
-            Spacer(Modifier.height(24.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                RecentRow("Chord Am", "Kemarin", onClick = { start(Practice(chordName = "Am")) }) {
-                    Text("Am", style = textStyle(18, FontWeight.ExtraBold))
-                }
-                RecentRow(
-                    "Komang", "Sampai chord 5 dari 8",
-                    onClick = { start(Practice(songId = "komang", startIndex = 4)) },
-                ) { Icon(AppIcons.Note, null, Modifier.size(22.dp), tint = AppColors.Ink) }
+            val repositories = LocalRepositories.current
+            val now = remember { System.currentTimeMillis() }
+            val visible = remember(recents, repositories) {
+                recents.mapNotNull { entry ->
+                    PracticeHistory.title(entry, repositories)?.let { entry to it }
+                }.take(3)
             }
-            Spacer(Modifier.height(23.dp))
+            if (visible.isNotEmpty()) {
+                SectionTitle("Terakhir dilatih")
+                Spacer(Modifier.height(24.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    visible.forEach { (entry, title) ->
+                        RecentRow(title, PracticeHistory.subtitle(entry, now), onClick = { onResume(entry) }) {
+                            if (entry.kind == PracticeKind.Chord) {
+                                Text(
+                                    entry.key,
+                                    style = textStyle(chordNameSize(entry.key, 18), FontWeight.ExtraBold),
+                                    maxLines = 1,
+                                )
+                            } else {
+                                Icon(AppIcons.Note, null, Modifier.size(22.dp), tint = AppColors.Ink)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(23.dp))
+            }
             Column(
                 Modifier.fillMaxWidth()
                     .sticker(RoundedCornerShape(22.dp), AppColors.PurpleSoft, borderColor = AppColors.Purple)

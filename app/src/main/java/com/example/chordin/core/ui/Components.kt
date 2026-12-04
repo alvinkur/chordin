@@ -123,6 +123,39 @@ fun BodyText(text: String, modifier: Modifier = Modifier, color: Color = AppColo
     Text(text, style = textStyle(16, color = color, lineHeight = 24), modifier = modifier)
 }
 
+/** Satu informasi ringkas: ikon berwarna, label kecil, dan nilai besar. */
+data class InfoItem(val icon: ImageVector, val label: String, val value: String, val color: Color)
+
+/** Kisi informasi dua kolom, untuk halaman detail. */
+@Composable
+fun InfoGrid(items: List<InfoItem>, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { InfoTile(it, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoTile(item: InfoItem, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(48.dp).sticker(RoundedCornerShape(16.dp), item.color, borderWidth = 1.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(item.icon, null, Modifier.size(24.dp), tint = AppColors.OnAccent)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(item.label, style = textStyle(12, color = AppColors.Muted, lineHeight = 16), maxLines = 1)
+            Text(item.value, style = textStyle(17, FontWeight.Bold, lineHeight = 22), maxLines = 1)
+        }
+    }
+}
+
 /** Nama chord panjang (Cmaj7, Asus4) diperkecil supaya tidak menabrak elemen di sebelahnya. */
 fun chordNameSize(name: String, normal: Int): Int = when {
     name.length <= 3 -> normal
