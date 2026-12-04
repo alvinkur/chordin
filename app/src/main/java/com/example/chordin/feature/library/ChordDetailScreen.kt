@@ -1,5 +1,6 @@
 package com.example.chordin.feature.library
 
+import com.example.chordin.core.ui.chordNameSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,7 +60,7 @@ fun ChordDetailScreen(chord: Chord, onBack: () -> Unit, onPractice: () -> Unit) 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(
                 chord.name,
-                style = textStyle(64, FontWeight.ExtraBold, lineHeight = 74),
+                style = textStyle(chordNameSize(chord.name, 64), FontWeight.ExtraBold, lineHeight = 74),
                 modifier = Modifier.weight(1f),
             )
             Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
