@@ -1,5 +1,10 @@
 package com.example.chordin.feature.home
 
+import com.example.chordin.data.RecentPractice
+import com.example.chordin.data.PracticeKind
+import com.example.chordin.data.PracticeHistory
+import com.example.chordin.core.ui.chordNameSize
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,11 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,13 +54,14 @@ import com.example.chordin.core.ui.SquareTile
 import com.example.chordin.core.ui.Tab
 import com.example.chordin.core.ui.TabScaffold
 import com.example.chordin.data.AppState
-import com.example.chordin.data.DemoConfig
 import com.example.chordin.data.Song
 import com.example.chordin.data.isLocked
+import com.example.chordin.data.repository.CatalogState
 import com.example.chordin.data.repository.LocalRepositories
 import kotlinx.coroutines.delay
 
-private enum class LoadState { Loading, Failed, Ready }
+/** Batas menunggu server; setelahnya layar tetap tampil dengan data yang ada. */
+private const val LOAD_TIMEOUT_MS = 5_000L
 
 @Composable
 fun HomeScreen(
@@ -68,26 +69,18 @@ fun HomeScreen(
     onTab: (Tab) -> Unit,
     onChord: (String) -> Unit,
     onSong: (Song) -> Unit,
-    onContinue: () -> Unit,
+    onContinue: (RecentPractice) -> Unit,
 ) {
     val repositories = LocalRepositories.current
-    var load by remember {
-        mutableStateOf(if (state.homeLoaded) LoadState.Ready else LoadState.Loading)
-    }
-    var attempt by remember { mutableIntStateOf(0) }
+    val catalog = repositories.catalog
 
-    LaunchedEffect(attempt) {
-        if (!state.homeLoaded) {
-            load = LoadState.Loading
-            delay(900) // TODO: ganti dengan request data
-            if (DemoConfig.HOME_LOAD_FAILS && attempt == 0) {
-                load = LoadState.Failed
-            } else {
-                state.homeLoaded = true
-                load = LoadState.Ready
-            }
-        }
+    LaunchedEffect(catalog.state) {
+        if (state.homeLoaded) return@LaunchedEffect
+        // Jangan menahan layar kalau server lambat; katalog bawaan tetap bisa dipakai.
+        if (catalog.state == CatalogState.Loading) delay(LOAD_TIMEOUT_MS)
+        state.homeLoaded = true
     }
+    val loading = !state.homeLoaded && catalog.state == CatalogState.Loading
 
     TabScaffold(Tab.Home, state.premium, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -95,16 +88,24 @@ fun HomeScreen(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = BottomBarSpace + navBar),
         ) {
-            when (load) {
-                LoadState.Loading -> HomeSkeleton()
-                LoadState.Failed -> {
-                    Header(state, onAvatar = null)
-                    HomeError(onRetry = { attempt++ })
-                }
-                LoadState.Ready -> {
+            when {
+                loading -> HomeSkeleton()
+                else -> {
                     Header(state, onAvatar = { onTab(Tab.Profile) })
+                    if (catalog.state == CatalogState.Failed) {
+                        Spacer(Modifier.height(16.dp))
+                        OfflineNotice(onRetry = catalog::refresh)
+                    }
                     Spacer(Modifier.height(24.dp))
-                    ContinueCard(onContinue)
+                    val recent = remember(state.recents, repositories) {
+                        state.recents.firstOrNull { PracticeHistory.title(it, repositories) != null }
+                    }
+                    ContinueCard(
+                        recent = recent,
+                        title = recent?.let { PracticeHistory.title(it, repositories) },
+                        onResume = onContinue,
+                        onStart = { onTab(Tab.Learn) },
+                    )
                     Spacer(Modifier.height(20.dp))
                     Row(Modifier.fillMaxWidth()) {
                         SectionTitle("Chord Library", Modifier.weight(1f).alignByBaseline())
@@ -189,8 +190,16 @@ private fun Header(state: AppState, onAvatar: (() -> Unit)?) {
     }
 }
 
+/** Latihan terakhir, atau ajakan memulai kalau akun ini belum pernah berlatih. */
 @Composable
-private fun ContinueCard(onClick: () -> Unit) {
+private fun ContinueCard(
+    recent: RecentPractice?,
+    title: String?,
+    onResume: (RecentPractice) -> Unit,
+    onStart: () -> Unit,
+) {
+    val now = remember { System.currentTimeMillis() }
+    val onClick = if (recent != null) ({ onResume(recent) }) else onStart
     Row(
         Modifier.fillMaxWidth().heightIn(min = 99.dp)
             .sticker(RoundedCornerShape(24.dp), AppColors.Yellow, shadow = 4.dp, onClick = onClick)
@@ -198,16 +207,28 @@ private fun ContinueCard(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SquareTile {
-            Text(
-                "Am",
-                style = textStyle(28, FontWeight.ExtraBold, AppColors.OnAccent, 34),
-            )
+            if (recent?.kind == PracticeKind.Chord) {
+                Text(
+                    recent.key,
+                    style = textStyle(chordNameSize(recent.key, 28), FontWeight.ExtraBold, AppColors.Ink, 34),
+                    maxLines = 1,
+                )
+            } else {
+                Icon(AppIcons.Note, null, Modifier.size(28.dp), tint = AppColors.Ink)
+            }
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
-            Text("Lanjut latihan", style = textStyle(13, color = AppColors.OnAccent))
             Text(
-                "Chord Am, 3 dari 8 kali pas",
+                if (recent != null) "Lanjut latihan" else "Belum ada latihan",
+                style = textStyle(13, color = AppColors.OnAccent),
+            )
+            Text(
+                title ?: "Mulai sekarang",
                 style = textStyle(18, FontWeight.Bold, AppColors.OnAccent, 22),
+            )
+            Text(
+                if (recent != null) PracticeHistory.subtitle(recent, now) else "Pilih satu chord atau lagu.",
+                style = textStyle(13, color = AppColors.OnAccent),
             )
         }
         Box(

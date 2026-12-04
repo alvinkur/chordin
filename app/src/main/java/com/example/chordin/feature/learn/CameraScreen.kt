@@ -1,5 +1,7 @@
 package com.example.chordin.feature.learn
 
+import com.example.chordin.data.RecentPractice
+import com.example.chordin.data.PracticeKind
 import com.example.chordin.core.ui.chordNameSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,6 +71,7 @@ fun CameraScreen(
     onOtherChord: () -> Unit,
     onSongFinished: (String, List<ChordStatus>) -> Unit,
     onTrackerError: () -> Unit,
+    onProgress: (RecentPractice) -> Unit = {},
 ) {
     val repositories = LocalRepositories.current
     val song = practice.songId?.let { repositories.songs.song(it) }
@@ -154,9 +157,27 @@ fun CameraScreen(
         }
     }
 
-    // Lagu: chord yang sudah pas langsung dicatat lalu lanjut otomatis
+    // Lagu: chord yang sudah pas langsung dicatat lalu lanjut otomatis.
+    // Chord tunggal: tiap kali pas dicatat sebagai latihan terakhir.
     LaunchedEffect(phase) {
-        if (song != null && phase == DetectPhase.Matched) record(index, ChordStatus.Matched)
+        if (phase != DetectPhase.Matched) return@LaunchedEffect
+        if (song != null) {
+            record(index, ChordStatus.Matched)
+        } else {
+            onProgress(RecentPractice(PracticeKind.Chord, chord.name, timestamp = System.currentTimeMillis()))
+        }
+    }
+
+    // Lagu: simpan kemajuan tiap ada chord yang selesai, bukan saat layar baru dibuka.
+    val startedAt = remember { results.size }
+    LaunchedEffect(results.size) {
+        if (song != null && results.size > startedAt) {
+            onProgress(
+                RecentPractice(
+                    PracticeKind.Song, song.id, results.size, song.chords.size, System.currentTimeMillis(),
+                ),
+            )
+        }
     }
 
     KeepScreenOn()

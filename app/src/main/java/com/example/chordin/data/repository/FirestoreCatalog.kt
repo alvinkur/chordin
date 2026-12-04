@@ -21,10 +21,13 @@ import com.google.firebase.firestore.FirebaseFirestore
 class FirestoreCatalog(
     private val firestore: () -> FirebaseFirestore = { FirebaseFirestore.getInstance() },
     private val auth: () -> FirebaseAuth = { FirebaseAuth.getInstance() },
-) : ChordRepository, SongRepository {
+) : ChordRepository, SongRepository, CatalogSource {
     private var chordList by mutableStateOf(SampleData.chords)
     private var songList by mutableStateOf(SampleData.songs)
     private var seedPending = false
+
+    override var state by mutableStateOf(CatalogState.Loading)
+        private set
 
     override val chords: List<Chord> get() = chordList
     override val songs: List<Song> get() = songList
@@ -58,20 +61,40 @@ class FirestoreCatalog(
         auth().removeAuthStateListener(authListener)
     }
 
-    fun refresh() {
+    override fun refresh() {
+        state = CatalogState.Loading
         val db = firestore()
         db.collection("chords").get()
             .addOnSuccessListener { chordSnapshot ->
                 db.collection("songs").get()
                     .addOnSuccessListener { songSnapshot ->
-                        apply(
+                        onFetched(
                             chordSnapshot.documents.associate { it.id to (it.data ?: emptyMap()) },
                             songSnapshot.documents.associate { it.id to (it.data ?: emptyMap()) },
                         )
                     }
-                    .addOnFailureListener { Log.w(TAG, "Gagal memuat lagu", it) }
+                    .addOnFailureListener {
+                        Log.w(TAG, "Gagal memuat lagu", it)
+                        onFetchFailed()
+                    }
             }
-            .addOnFailureListener { Log.w(TAG, "Gagal memuat chord", it) }
+            .addOnFailureListener {
+                Log.w(TAG, "Gagal memuat chord", it)
+                onFetchFailed()
+            }
+    }
+
+    internal fun onFetched(
+        chordDocs: Map<String, Map<String, Any?>>,
+        songDocs: Map<String, Map<String, Any?>>,
+    ) {
+        apply(chordDocs, songDocs)
+        state = CatalogState.Ready
+    }
+
+    /** Data yang sudah ada (bawaan atau hasil fetch sebelumnya) tetap dipakai. */
+    internal fun onFetchFailed() {
+        state = CatalogState.Failed
     }
 
     /** Terapkan dokumen hasil fetch. Dipisah dari [refresh] supaya bisa dites tanpa Firebase. */
