@@ -52,7 +52,7 @@ fun SongFinishedScreen(
         Spacer(Modifier.height(24.dp))
         Box(Modifier.fillMaxWidth().height(150.dp)) {
             SquareTile(size = 94.dp, color = AppColors.Yellow, shadow = 5.dp) {
-                Icon(AppIcons.Star, null, Modifier.size(52.dp), tint = AppColors.Ink)
+                Icon(AppIcons.Star, null, Modifier.size(52.dp), tint = AppColors.OnAccent)
             }
             Box(Modifier.align(Alignment.TopEnd).size(87.dp).sticker(CircleShape, AppColors.Pink))
             Box(
@@ -66,7 +66,7 @@ fun SongFinishedScreen(
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             StatCard(matched, "chord pas", AppColors.Mint, Modifier.weight(1f))
-            StatCard(results.size - matched, "dilewati", AppColors.White, Modifier.weight(1f))
+            StatCard(results.size - matched, "dilewati", AppColors.Surface, Modifier.weight(1f))
         }
         Spacer(Modifier.height(24.dp))
         SectionTitle("Urutan chord")
@@ -97,7 +97,7 @@ private fun ResultTile(name: String, status: ChordStatus, modifier: Modifier) {
     Column(
         modifier.sticker(
             RoundedCornerShape(18.dp),
-            if (matched) AppColors.White else AppColors.Background,
+            if (matched) AppColors.Surface else AppColors.Background,
             borderColor = if (matched) AppColors.Ink else AppColors.Muted,
         ).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

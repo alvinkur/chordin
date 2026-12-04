@@ -26,6 +26,7 @@ import com.example.chordin.data.Finger
 /** Diagram kecil untuk kartu chord. */
 @Composable
 fun ChordDiagram(chord: Chord, modifier: Modifier = Modifier, scale: Float = 1f) {
+    val ink = AppColors.Ink
     Canvas(
         modifier
             .size(width = 48.dp * scale, height = 55.dp * scale)
@@ -48,17 +49,17 @@ fun ChordDiagram(chord: Chord, modifier: Modifier = Modifier, scale: Float = 1f)
             drawLine(AppColors.Fret, Offset(left, lineY), Offset(right, lineY), 0.8f * unit)
         }
         for (string in 0..5) {
-            drawLine(AppColors.Ink, Offset(x(string), nutY), Offset(x(string), bottom), line)
+            drawLine(ink, Offset(x(string), nutY), Offset(x(string), bottom), line)
         }
-        drawLine(AppColors.Ink, Offset(left - line / 2, nutY), Offset(right + line / 2, nutY), 2.5f * unit)
+        drawLine(ink, Offset(left - line / 2, nutY), Offset(right + line / 2, nutY), 2.5f * unit)
 
         val r = 2.3f * unit
         chord.muted.forEach {
-            drawLine(AppColors.Ink, Offset(x(it) - r, markerY - r), Offset(x(it) + r, markerY + r), line)
-            drawLine(AppColors.Ink, Offset(x(it) - r, markerY + r), Offset(x(it) + r, markerY - r), line)
+            drawLine(ink, Offset(x(it) - r, markerY - r), Offset(x(it) + r, markerY + r), line)
+            drawLine(ink, Offset(x(it) - r, markerY + r), Offset(x(it) + r, markerY - r), line)
         }
         chord.open.forEach {
-            drawCircle(AppColors.Ink, 2.7f * unit, Offset(x(it), markerY), style = Stroke(line))
+            drawCircle(ink, 2.7f * unit, Offset(x(it), markerY), style = Stroke(line))
         }
         chord.barre?.let {
             drawLine(
@@ -72,7 +73,7 @@ fun ChordDiagram(chord: Chord, modifier: Modifier = Modifier, scale: Float = 1f)
         chord.dots.forEach {
             val center = Offset(x(it.string), y(it.fret))
             drawCircle(it.finger.color, 4 * unit, center)
-            drawCircle(AppColors.Ink, 4 * unit, center, style = Stroke(unit))
+            drawCircle(ink, 4 * unit, center, style = Stroke(unit))
         }
     }
 }
@@ -81,6 +82,12 @@ fun ChordDiagram(chord: Chord, modifier: Modifier = Modifier, scale: Float = 1f)
 @Composable
 fun LargeChordDiagram(chord: Chord, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
+    val ink = AppColors.Ink
+    val line = AppColors.Line
+    val smallLabel = textStyle(12, color = AppColors.Muted)
+    val mutedLabel = textStyle(24, FontWeight.Bold, AppColors.Muted)
+    val accentLabel = textStyle(17, FontWeight.ExtraBold, AppColors.OnAccent)
+    val whiteLabel = textStyle(17, FontWeight.ExtraBold, AppColors.White)
     Canvas(
         modifier
             .fillMaxWidth()
@@ -108,45 +115,48 @@ fun LargeChordDiagram(chord: Chord, modifier: Modifier = Modifier) {
 
         for (fret in 1..5) {
             val lineY = nutY + fretGap * fret
-            drawLine(AppColors.Line, Offset(left, lineY), Offset(right, lineY), 2 * unit)
-            label("$fret", Offset(left - 27 * unit, y(fret)), textStyle(12, color = AppColors.Muted))
+            drawLine(line, Offset(left, lineY), Offset(right, lineY), 2 * unit)
+            label("$fret", Offset(left - 27 * unit, y(fret)), smallLabel)
         }
         "EADGBe".forEachIndexed { string, name ->
             drawLine(
-                AppColors.Ink,
+                ink,
                 Offset(x(string), nutY),
                 Offset(x(string), bottom),
                 (3f - string * 0.25f) * unit,
             )
-            label(name.toString(), Offset(x(string), bottom + 14 * unit), textStyle(12, color = AppColors.Muted))
+            label(name.toString(), Offset(x(string), bottom + 14 * unit), smallLabel)
         }
         drawLine(
-            AppColors.Ink,
+            ink,
             Offset(left, nutY - 4 * unit),
             Offset(right, nutY - 4 * unit),
             8 * unit,
             cap = StrokeCap.Round,
         )
         chord.muted.forEach {
-            label("×", Offset(x(it), markerY), textStyle(24, FontWeight.Bold, AppColors.Muted))
+            label("×", Offset(x(it), markerY), mutedLabel)
         }
         chord.open.forEach {
-            drawCircle(AppColors.Ink, 8 * unit, Offset(x(it), markerY), style = Stroke(2.5f * unit))
+            drawCircle(ink, 8 * unit, Offset(x(it), markerY), style = Stroke(2.5f * unit))
         }
         chord.barre?.let {
             val start = Offset(x(it.fromString) - radius, y(it.fret) - radius)
             val barSize = Size(x(it.toString) - x(it.fromString) + radius * 2, radius * 2)
             val corner = CornerRadius(radius, radius)
             drawRoundRect(Finger.Index.color, start, barSize, corner)
-            drawRoundRect(AppColors.Ink, start, barSize, corner, style = Stroke(2.5f * unit))
-            label("1", Offset(x(it.fromString), y(it.fret)), textStyle(17, FontWeight.ExtraBold, AppColors.White))
+            drawRoundRect(ink, start, barSize, corner, style = Stroke(2.5f * unit))
+            label("1", Offset(x(it.fromString), y(it.fret)), whiteLabel)
         }
         chord.dots.forEach {
             val center = Offset(x(it.string), y(it.fret))
             drawCircle(it.finger.color, radius, center)
-            drawCircle(AppColors.Ink, radius, center, style = Stroke(2.5f * unit))
-            val textColor = if (it.finger == Finger.Index) AppColors.White else AppColors.Ink
-            label("${it.finger.number}", center, textStyle(17, FontWeight.ExtraBold, textColor))
+            drawCircle(ink, radius, center, style = Stroke(2.5f * unit))
+            label(
+                "${it.finger.number}",
+                center,
+                if (it.finger == Finger.Index) whiteLabel else accentLabel,
+            )
         }
     }
 }

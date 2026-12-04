@@ -55,6 +55,9 @@ data class Song(
     val tablature: String? = null,
 )
 
+/** True kalau lagu ini premium dan pengguna belum berlangganan. */
+fun Song.isLocked(userPremium: Boolean): Boolean = premium && !userPremium
+
 enum class ChordStatus(val label: String) { Matched("pas"), Skipped("dilewati"), Barre("barre") }
 
 /** Sesi latihan: satu chord (chordName) atau satu lagu (songId). */
@@ -63,4 +66,5 @@ data class Practice(
     val songId: String? = null,
     val startIndex: Int = 0,
     val results: List<ChordStatus> = emptyList(),
+    val calibration: FretboardQuad? = null,
 ) : Serializable

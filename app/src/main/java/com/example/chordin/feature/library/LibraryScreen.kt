@@ -40,12 +40,12 @@ import com.example.chordin.core.ui.Tab
 import com.example.chordin.core.ui.TabScaffold
 import com.example.chordin.data.Chord
 import com.example.chordin.data.Level
-import com.example.chordin.data.SampleData
+import com.example.chordin.data.repository.LocalRepositories
 
 @Composable
 fun LibraryScreen(premium: Boolean, onTab: (Tab) -> Unit, onChord: (String) -> Unit) {
     var filter by rememberSaveable { mutableStateOf<Level?>(null) }
-    val chords = SampleData.chords.filter { filter == null || it.level == filter }
+    val chords = LocalRepositories.current.chords.chords.filter { filter == null || it.level == filter }
 
     TabScaffold(Tab.Library, premium, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -85,7 +85,7 @@ fun LibraryScreen(premium: Boolean, onTab: (Tab) -> Unit, onChord: (String) -> U
 private fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.height(36.dp)
-            .sticker(CircleShape, if (selected) AppColors.Ink else AppColors.White, onClick = onClick)
+            .sticker(CircleShape, if (selected) AppColors.Night else AppColors.Surface, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -97,7 +97,7 @@ private fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit
 private fun ChordTile(chord: Chord, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier.height(132.dp)
-            .sticker(RoundedCornerShape(24.dp), AppColors.White, shadow = 4.dp, onClick = onClick),
+            .sticker(RoundedCornerShape(24.dp), AppColors.Surface, shadow = 4.dp, onClick = onClick),
     ) {
         Text(
             chord.name,

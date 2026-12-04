@@ -42,9 +42,9 @@ fun AppButton(
         !enabled -> AppColors.PurpleSoft
         loading -> Color(0xFF7F62F2)
         kind == ButtonKind.Primary -> AppColors.Purple
-        kind == ButtonKind.Dark -> AppColors.Ink
+        kind == ButtonKind.Dark -> AppColors.Night
         kind == ButtonKind.Danger -> AppColors.Red
-        else -> AppColors.White
+        else -> AppColors.Surface
     }
     val content = when {
         !enabled -> AppColors.Muted
@@ -59,7 +59,7 @@ fun AppButton(
                 RoundedCornerShape(20.dp),
                 fill,
                 shadow = if (enabled) 4.dp else 0.dp,
-                shadowColor = if (kind == ButtonKind.Dark) AppColors.Purple else AppColors.Ink,
+                shadowColor = if (kind == ButtonKind.Dark) AppColors.Purple else AppColors.Shadow,
                 borderColor = if (enabled) AppColors.Ink else AppColors.Line,
                 onClick = if (enabled && !loading) onClick else null,
             )
@@ -91,7 +91,7 @@ fun SquareButton(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier.size(44.dp).sticker(RoundedCornerShape(14.dp), AppColors.White, onClick = onClick),
+        modifier.size(44.dp).sticker(RoundedCornerShape(14.dp), AppColors.Surface, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(22.dp), tint = AppColors.Ink)

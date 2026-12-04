@@ -32,10 +32,9 @@ object SampleData {
     val songs = listOf(
         Song("komang", "Komang", "Raim Laode", listOf("C", "G", "Am", "F", "C", "G", "Em", "Am")),
         Song("tak-segampang-itu", "Tak Segampang Itu", "Anggi Marito", listOf("C", "G", "Am", "F", "Dm", "G")),
-        // Desain menulis 7 chord, tetapi halaman detail hanya menampilkan 6
         Song(
             "sial", "Sial", "Mahalini", listOf("C", "G", "Am", "F", "Dm", "G"),
-            premium = true, chordCount = 7, capo = 1,
+            premium = true, capo = 1,
             tablature = """
                 e|-----0-----0-------|-----1-----1-----|
                 B|---1---1-----1-----|---3---3-----3---|

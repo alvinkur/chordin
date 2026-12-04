@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:102691946976:android:fda4b8dca7c7ef67deeb85",
+        "android_client_info": {
+          "package_name": "com.chordin.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCB9ZrMN-GvKvrQaj42WmimkX9R8MECi9k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:102691946976:android:9e8c8f5e4583fd53deeb85",
         "android_client_info": {
           "package_name": "com.example.chordin"

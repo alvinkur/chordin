@@ -144,7 +144,7 @@ fun AuthScreen(onSuccess: (Account) -> Unit) {
 
 @Composable
 private fun Hero(register: Boolean, compact: Boolean) {
-    val textColor = if (register) AppColors.Ink else AppColors.White
+    val textColor = if (register) AppColors.OnAccent else AppColors.White
     Box(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth()
             .height(if (compact) 187.dp else 298.dp)
@@ -169,7 +169,10 @@ private fun Hero(register: Boolean, compact: Boolean) {
         ) {
             Text(
                 if (register) "G" else "Am",
-                style = textStyle(if (compact) 30 else 40, FontWeight.ExtraBold, lineHeight = 46),
+                style = textStyle(
+                    if (compact) 30 else 40, FontWeight.ExtraBold,
+                    AppColors.OnAccent, 46,
+                ),
             )
         }
         Row(Modifier.padding(start = 26.dp, top = 26.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -195,7 +198,7 @@ private fun Hero(register: Boolean, compact: Boolean) {
 private fun ModeSwitch(register: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(47.dp)
-            .sticker(RoundedCornerShape(16.dp), AppColors.White)
+            .sticker(RoundedCornerShape(16.dp), AppColors.Surface)
             .padding(5.dp),
     ) {
         listOf(false to "Masuk", true to "Daftar").forEach { (value, label) ->
@@ -203,7 +206,7 @@ private fun ModeSwitch(register: Boolean, onChange: (Boolean) -> Unit) {
             Box(
                 Modifier.weight(1f).fillMaxHeight()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) AppColors.Ink else AppColors.White)
+                    .background(if (selected) AppColors.Night else AppColors.Surface)
                     .clickable { onChange(value) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -262,7 +265,7 @@ private fun AppTextField(
                 Modifier.fillMaxWidth().height(52.dp)
                     .sticker(
                         RoundedCornerShape(16.dp),
-                        AppColors.White,
+                        AppColors.Surface,
                         shadow = if (focused) 3.dp else 0.dp,
                         shadowColor = AppColors.Purple,
                         borderColor = if (focused) AppColors.Ink else AppColors.Line,

@@ -152,9 +152,9 @@ private fun ModeCard(
     ) {
         SquareTile(size = 60.dp, content = icon)
         Spacer(Modifier.height(38.dp))
-        Text(title, style = textStyle(20, FontWeight.ExtraBold, lineHeight = 26))
+        Text(title, style = textStyle(20, FontWeight.ExtraBold, AppColors.OnAccent, 26))
         Spacer(Modifier.height(8.dp))
-        Text(subtitle, style = textStyle(13, lineHeight = 16))
+        Text(subtitle, style = textStyle(13, color = AppColors.OnAccent, lineHeight = 16))
     }
 }
 
@@ -167,7 +167,7 @@ private fun RecentRow(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .sticker(RoundedCornerShape(24.dp), AppColors.White, onClick = onClick)
+            .sticker(RoundedCornerShape(24.dp), AppColors.Surface, onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

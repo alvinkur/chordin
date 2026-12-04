@@ -35,7 +35,7 @@ fun TrackerErrorScreen(onBack: () -> Unit, onLibrary: () -> Unit, onHome: () -> 
         Spacer(Modifier.height(26.dp))
         Illustration(
             icon = AppIcons.Grid,
-            card = AppColors.White,
+            card = AppColors.Surface,
             badge = AppIcons.Close,
             modifier = Modifier.align(Alignment.CenterHorizontally),
             circleColor = AppColors.RedSoft,
@@ -53,7 +53,7 @@ fun TrackerErrorScreen(onBack: () -> Unit, onLibrary: () -> Unit, onHome: () -> 
         Spacer(Modifier.height(18.dp))
         Column(
             Modifier.fillMaxWidth()
-                .sticker(RoundedCornerShape(20.dp), AppColors.White)
+                .sticker(RoundedCornerShape(20.dp), AppColors.Surface)
                 .padding(17.dp),
         ) {
             Text("Masih bisa dipakai", style = textStyle(14, FontWeight.Bold))

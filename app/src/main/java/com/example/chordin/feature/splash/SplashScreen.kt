@@ -67,7 +67,7 @@ fun SplashScreen(onReady: () -> Unit) {
                         .sticker(PickShape, AppColors.Yellow, shadow = 5.dp, borderWidth = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(AppIcons.Note, null, Modifier.size(44.dp), tint = AppColors.Ink)
+                    Icon(AppIcons.Note, null, Modifier.size(44.dp), tint = AppColors.OnAccent)
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -76,7 +76,7 @@ fun SplashScreen(onReady: () -> Unit) {
         if (failed) {
             Column(
                 Modifier.padding(16.dp).fillMaxWidth()
-                    .sticker(RoundedCornerShape(28.dp), AppColors.White, shadow = 5.dp)
+                    .sticker(RoundedCornerShape(28.dp), AppColors.Surface, shadow = 5.dp)
                     .padding(20.dp),
             ) {
                 Text("Server belum kejangkau", style = textStyle(22, FontWeight.ExtraBold))

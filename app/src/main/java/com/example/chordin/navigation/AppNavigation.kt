@@ -1,23 +1,32 @@
 package com.example.chordin.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.example.chordin.core.theme.AppTheme
 import com.example.chordin.core.ui.StatusBarIcons
 import com.example.chordin.core.ui.Tab
 import com.example.chordin.data.AppState
 import com.example.chordin.data.AuthRepository
 import com.example.chordin.data.DemoConfig
 import com.example.chordin.data.Practice
-import com.example.chordin.data.SampleData
+import com.example.chordin.data.PremiumRepository
 import com.example.chordin.data.Song
+import com.example.chordin.data.ThemeMode
+import com.example.chordin.data.ThemeRepository
+import com.example.chordin.data.isLocked
+import com.example.chordin.data.repository.LocalRepositories
+import com.example.chordin.data.repository.Repositories
 import com.example.chordin.feature.auth.AuthScreen
 import com.example.chordin.feature.home.HomeScreen
 import com.example.chordin.feature.learn.CalibrationScreen
@@ -29,18 +38,32 @@ import com.example.chordin.feature.learn.TrackerErrorScreen
 import com.example.chordin.feature.learn.hasCameraPermission
 import com.example.chordin.feature.library.ChordDetailScreen
 import com.example.chordin.feature.library.LibraryScreen
+import com.example.chordin.feature.plus.SubscribePaymentScreen
 import com.example.chordin.feature.plus.SubscribeScreen
 import com.example.chordin.feature.plus.SubscribeSuccessScreen
 import com.example.chordin.feature.profile.ProfileScreen
 import com.example.chordin.feature.song.SongDetailScreen
 import com.example.chordin.feature.splash.SplashScreen
+import kotlinx.coroutines.launch
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(repositories: Repositories = Repositories()) {
     val state = rememberSaveable(saver = AppState.Saver) { AppState() }
     val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator(listOf(Route.Splash)) }
     val holder = rememberSaveableStateHolder()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun loadPremium(email: String) {
+        scope.launch {
+            val premium = PremiumRepository.read(context, email)
+            // Abaikan hasil kalau pengguna sudah berganti/keluar saat data dibaca
+            if (state.email == email) state.premium = premium
+        }
+    }
+
+    // Tema tersimpan dimuat sekali saat aplikasi dibuka
+    LaunchedEffect(Unit) { state.themeMode = ThemeRepository.read(context) }
 
     fun startPractice(practice: Practice) {
         val next = when {
@@ -53,16 +76,26 @@ fun AppNavigation() {
 
     fun openSong(song: Song) {
         when {
-            song.premium && !state.premium -> navigator.push(Route.Subscribe(song.id))
+            song.isLocked(state.premium) -> navigator.push(Route.Subscribe(song.id))
             song.premium -> navigator.push(Route.SongDetail(song.id))
             else -> startPractice(Practice(songId = song.id))
         }
     }
 
+    val darkTheme = when (state.themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+
+    CompositionLocalProvider(LocalRepositories provides repositories) {
+    AppTheme(darkTheme = darkTheme) {
     val route = navigator.current
     BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
     StatusBarIcons(
-        light = route == Route.Splash || route is Route.Calibration || route is Route.Camera,
+        // Latar ungu/kamera selalu butuh ikon terang
+        light = darkTheme || route == Route.Splash ||
+            route is Route.Calibration || route is Route.Camera,
     )
 
     // Buang state halaman yang sudah ditutup
@@ -83,6 +116,7 @@ fun AppNavigation() {
                         navigator.reset(Route.Auth)
                     } else {
                         state.signIn(account)
+                        loadPremium(account.email)
                         navigator.reset(Route.Home)
                     }
                 },
@@ -91,6 +125,7 @@ fun AppNavigation() {
             Route.Auth -> AuthScreen(
                 onSuccess = {
                     state.signIn(it)
+                    loadPremium(it.email)
                     navigator.reset(Route.Home)
                 },
             )
@@ -110,13 +145,13 @@ fun AppNavigation() {
             )
 
             is Route.ChordDetail -> ChordDetailScreen(
-                chord = SampleData.chord(route.name),
+                chord = repositories.chords.chord(route.name),
                 onBack = navigator::pop,
                 onPractice = { startPractice(Practice(chordName = route.name)) },
             )
 
             is Route.SongDetail -> SongDetailScreen(
-                song = SampleData.song(route.id),
+                song = repositories.songs.song(route.id),
                 onBack = navigator::pop,
                 onChord = { navigator.push(Route.ChordDetail(it)) },
                 onPractice = { startPractice(Practice(songId = route.id)) },
@@ -129,17 +164,27 @@ fun AppNavigation() {
                 SubscribeScreen(
                     onTab = navigator::openTab,
                     onBack = navigator::pop,
-                    onSubscribed = {
+                    onCheckout = { navigator.push(Route.SubscribePayment(route.songId)) },
+                )
+            }
+
+            is Route.SubscribePayment -> if (state.premium) {
+                LaunchedEffect(Unit) { navigator.reset(Route.Home) }
+            } else {
+                SubscribePaymentScreen(
+                    onBack = navigator::pop,
+                    onPaid = {
                         // Ganti rute dulu supaya pengalihan Premium di atas tidak terpicu
                         navigator.replace(Route.SubscribeSuccess(route.songId))
                         state.premium = true
+                        scope.launch { PremiumRepository.save(context, state.email, true) }
                     },
                 )
             }
 
             is Route.SubscribeSuccess -> {
                 // Berlangganan dari tab Plus mengarah ke lagu Premium pertama (sesuai desain)
-                val song = SampleData.song(route.songId ?: "sial")
+                val song = repositories.songs.song(route.songId ?: "sial")
                 SubscribeSuccessScreen(
                     songTitle = song.title,
                     onContinue = { navigator.reset(Route.Home, Route.SongDetail(song.id)) },
@@ -149,6 +194,10 @@ fun AppNavigation() {
             Route.Profile -> ProfileScreen(
                 state = state,
                 onTab = navigator::openTab,
+                onThemeChange = { mode ->
+                    state.themeMode = mode
+                    scope.launch { ThemeRepository.save(context, mode) }
+                },
                 onLogout = {
                     AuthRepository.logout()
                     state.logout()
@@ -171,7 +220,10 @@ fun AppNavigation() {
 
             is Route.Calibration -> CalibrationScreen(
                 onClose = navigator::pop,
-                onStart = { navigator.replace(Route.Camera(route.practice)) },
+                onCameraError = { navigator.replace(Route.TrackerError) },
+                onStart = { quad ->
+                    navigator.replace(Route.Camera(route.practice.copy(calibration = quad)))
+                },
             )
 
             is Route.Camera -> CameraScreen(
@@ -180,10 +232,11 @@ fun AppNavigation() {
                 onRecalibrate = { navigator.replace(Route.Calibration(it)) },
                 onOtherChord = { navigator.reset(Route.Home, Route.Learn(PickSheet.Chord)) },
                 onSongFinished = { id, results -> navigator.replace(Route.SongFinished(id, results)) },
+                onTrackerError = { navigator.replace(Route.TrackerError) },
             )
 
             is Route.SongFinished -> SongFinishedScreen(
-                song = SampleData.song(route.songId),
+                song = repositories.songs.song(route.songId),
                 results = route.results,
                 onRepeat = {
                     navigator.replace(Route.Calibration(Practice(songId = route.songId)))
@@ -197,5 +250,7 @@ fun AppNavigation() {
                 onHome = { navigator.reset(Route.Home) },
             )
         }
+    }
+    }
     }
 }

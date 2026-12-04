@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,10 +23,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,14 +41,24 @@ import com.example.chordin.core.theme.textStyle
 import com.example.chordin.core.ui.SquareTile
 import com.example.chordin.data.ChordStatus
 import com.example.chordin.data.Practice
-import com.example.chordin.data.SampleData
-import kotlinx.coroutines.delay
+import com.example.chordin.data.Song
+import com.example.chordin.data.repository.LocalRepositories
+import com.example.chordin.data.repository.Repositories
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 enum class DetectPhase { Searching, Adjusting, Matched }
 
+/** Jumlah frame berturut-turut yang harus cocok sebelum dianggap Perfect. */
+private const val STABLE_FRAMES = 10
+
 /**
- * Simulasi latihan: tangan dicari, satu jari meleset, lalu pas.
- * Ganti LaunchedEffect deteksi dengan hasil pelacak tangan (misalnya MediaPipe).
+ * Latihan chord dengan pelacakan tangan sungguhan.
+ *
+ * HandTracker membaca pose 21 landmark, [ChordEvaluator] menilai tiap jari, dan chord
+ * baru dianggap pas setelah [STABLE_FRAMES] frame berturut-turut cocok.
  */
 @Composable
 fun CameraScreen(
@@ -52,20 +67,12 @@ fun CameraScreen(
     onRecalibrate: (Practice) -> Unit,
     onOtherChord: () -> Unit,
     onSongFinished: (String, List<ChordStatus>) -> Unit,
+    onTrackerError: () -> Unit,
 ) {
-    val song = practice.songId?.let { SampleData.song(it) }
-    val results = remember {
-        mutableStateListOf<ChordStatus>().apply {
-            if (song != null) {
-                addAll(
-                    practice.results.ifEmpty {
-                        song.chords.take(practice.startIndex).map {
-                            if (SampleData.chord(it).isBarre) ChordStatus.Barre else ChordStatus.Matched
-                        }
-                    },
-                )
-            }
-        }
+    val repositories = LocalRepositories.current
+    val song = practice.songId?.let { repositories.songs.song(it) }
+    val results = rememberSaveable(saver = ResultsSaver) {
+        initialResults(practice, song, repositories)
     }
     val index = results.size
     val finished = song != null && index >= song.chords.size
@@ -73,39 +80,84 @@ fun CameraScreen(
         song == null -> practice.chordName ?: "Am"
         else -> song.chords[index.coerceAtMost(song.chords.lastIndex)]
     }
-    val chord = SampleData.chord(chordName)
-    val next = song?.chords?.drop(index + 1)?.firstOrNull { !SampleData.chord(it).isBarre }
+    val chord = repositories.chords.chord(chordName)
+    val next = song?.chords?.drop(index + 1)
+        ?.firstOrNull { !repositories.chords.chord(it).isBarre }
 
-    var attempt by remember { mutableIntStateOf(0) }
+    var pose by remember { mutableStateOf<HandPose?>(null) }
     var phase by remember { mutableStateOf(DetectPhase.Searching) }
+    var streak by remember { mutableIntStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+    var tracker by remember { mutableStateOf<HandTracker?>(null) }
+    val holder = remember { TrackerHolder() }
+    val context = LocalContext.current
+
+    val evaluation = remember(pose, chord, practice.calibration) {
+        ChordEvaluator.evaluate(pose, chord, practice.calibration)
+    }
+
+    LaunchedEffect(Unit) {
+        val created = withContext(NonCancellable + Dispatchers.IO) {
+            runCatching {
+                HandTracker(
+                    context = context.applicationContext,
+                    // Preview kamera depan dicerminkan, jadi landmark ikut dicerminkan.
+                    onPose = { detected -> pose = detected?.mirrored() },
+                    onError = { failed = true },
+                )
+            }
+        }
+        created.onSuccess { handle ->
+            holder.set(handle)
+            if (isActive) tracker = handle
+        }
+        created.onFailure { failed = true }
+    }
+    DisposableEffect(holder) {
+        onDispose { holder.close() }
+    }
+    LaunchedEffect(failed) {
+        if (failed) onTrackerError()
+    }
 
     // Menambah hasil hanya kalau index belum berubah, supaya tidak tercatat dua kali
     fun record(at: Int, status: ChordStatus) {
-        if (results.size == at) {
+        if (results.size == at) results.add(status)
+    }
+
+    LaunchedEffect(index) {
+        streak = 0
+        phase = DetectPhase.Searching
+    }
+
+    LaunchedEffect(pose) {
+        if (pose == null) {
+            streak = 0
             phase = DetectPhase.Searching
-            results.add(status)
+        } else if (!chord.isBarre && evaluation?.matched == true) {
+            streak += 1
+            phase = if (streak >= STABLE_FRAMES) DetectPhase.Matched else DetectPhase.Adjusting
+        } else {
+            streak = 0
+            phase = DetectPhase.Adjusting
         }
     }
 
-    LaunchedEffect(index, attempt) {
-        phase = DetectPhase.Searching
-        if (song != null && finished) {
+    // Lagu: barre otomatis dilewati, lagu selesai saat semua chord tercatat
+    LaunchedEffect(index, finished, chord.isBarre) {
+        if (song == null) return@LaunchedEffect
+        if (finished) {
             onSongFinished(song.id, results.toList())
-            return@LaunchedEffect
-        }
-        if (song != null && chord.isBarre) {
+        } else if (chord.isBarre) {
             record(index, ChordStatus.Barre)
-            return@LaunchedEffect
-        }
-        delay(2500)
-        phase = DetectPhase.Adjusting
-        delay(3000)
-        phase = DetectPhase.Matched
-        if (song != null) {
-            delay(2000)
-            record(index, ChordStatus.Matched)
         }
     }
+
+    // Lagu: chord yang sudah pas langsung dicatat lalu lanjut otomatis
+    LaunchedEffect(phase) {
+        if (song != null && phase == DetectPhase.Matched) record(index, ChordStatus.Matched)
+    }
+
     KeepScreenOn()
 
     val perfect = phase == DetectPhase.Matched
@@ -119,19 +171,34 @@ fun CameraScreen(
             icon = if (song != null) AppIcons.Note else AppIcons.Grid,
             onClose = onClose,
         )
-        Column(Modifier.weight(1f).fillMaxWidth()) {
-            Spacer(Modifier.weight(0.3f))
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             TargetBadge(chord.name, next, perfect)
-            Spacer(Modifier.weight(0.7f))
-            Box(contentAlignment = Alignment.BottomCenter) {
-                PracticeFretboard(chord, phase)
-                if (phase == DetectPhase.Searching) HandHint()
+            Spacer(Modifier.height(14.dp))
+            CameraPanel(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                analyze = true,
+                onFrame = { bitmap, rotation -> tracker?.detect(bitmap, rotation) },
+                onError = { failed = true },
+            ) {
+                CameraPlaceholder(Modifier.matchParentSize())
+                HandOverlay(
+                    pose = pose,
+                    correctFingers = evaluation?.correctFingers.orEmpty(),
+                    modifier = Modifier.matchParentSize(),
+                )
+                if (phase == DetectPhase.Searching) {
+                    HandHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+                }
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(14.dp))
         }
         FeedbackCard(
             chord = chord,
             phase = phase,
+            evaluation = evaluation,
             songMode = song != null,
             onRecalibrate = {
                 onRecalibrate(practice.copy(startIndex = index, results = results.toList()))
@@ -140,9 +207,57 @@ fun CameraScreen(
                 if (song != null) record(index, ChordStatus.Skipped) else onOtherChord()
             },
             onOtherChord = onOtherChord,
-            onRepeat = { attempt++ },
+            onRepeat = {
+                streak = 0
+                phase = DetectPhase.Searching
+                pose = null
+            },
             onNext = { record(index, ChordStatus.Matched) },
         )
+    }
+}
+
+private val ResultsSaver = listSaver<SnapshotStateList<ChordStatus>, String>(
+    save = { statuses -> statuses.map { it.name } },
+    restore = { names ->
+        names.mapTo(mutableStateListOf<ChordStatus>()) { ChordStatus.valueOf(it) }
+    },
+)
+
+private fun initialResults(
+    practice: Practice,
+    song: Song?,
+    repositories: Repositories,
+): SnapshotStateList<ChordStatus> {
+    val results = mutableStateListOf<ChordStatus>()
+    if (song != null) {
+        results.addAll(
+            practice.results.ifEmpty {
+                song.chords.take(practice.startIndex).map { name ->
+                    if (repositories.chords.chord(name).isBarre) ChordStatus.Barre
+                    else ChordStatus.Matched
+                }
+            },
+        )
+    }
+    return results
+}
+
+/** Menutup tracker walau pembuatannya selesai setelah layar ditinggalkan. */
+private class TrackerHolder {
+    private var tracker: HandTracker? = null
+    private var closed = false
+
+    @Synchronized
+    fun set(value: HandTracker) {
+        if (closed) value.close() else tracker = value
+    }
+
+    @Synchronized
+    fun close() {
+        closed = true
+        tracker?.close()
+        tracker = null
     }
 }
 
@@ -163,7 +278,7 @@ private fun ColumnScope.TargetBadge(name: String, next: String?, perfect: Boolea
                 .sticker(RoundedCornerShape(28.dp), AppColors.Green, shadow = 5.dp, borderColor = AppColors.Green)
                 .padding(horizontal = 30.dp, vertical = 18.dp),
         ) {
-            Text("Perfect!", style = textStyle(48, FontWeight.ExtraBold, lineHeight = 54))
+            Text("Perfect!", style = textStyle(48, FontWeight.ExtraBold, AppColors.OnAccent, 54))
         }
     } else {
         Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
@@ -173,7 +288,7 @@ private fun ColumnScope.TargetBadge(name: String, next: String?, perfect: Boolea
                 ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(name, style = textStyle(52, FontWeight.ExtraBold, lineHeight = 60))
+                Text(name, style = textStyle(52, FontWeight.ExtraBold, AppColors.OnAccent, 60))
             }
             if (next != null) {
                 Spacer(Modifier.width(14.dp))
@@ -191,10 +306,10 @@ private fun ColumnScope.TargetBadge(name: String, next: String?, perfect: Boolea
 }
 
 @Composable
-private fun HandHint() {
+private fun HandHint(modifier: Modifier = Modifier) {
     Row(
-        Modifier.padding(horizontal = 40.dp)
-            .sticker(RoundedCornerShape(20.dp), AppColors.White, shadow = 3.dp, shadowColor = AppColors.Purple)
+        modifier.padding(horizontal = 40.dp)
+            .sticker(RoundedCornerShape(20.dp), AppColors.Surface, shadow = 3.dp, shadowColor = AppColors.Purple)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -202,6 +317,6 @@ private fun HandHint() {
             Icon(AppIcons.Camera, null, Modifier.size(18.dp), tint = AppColors.Purple)
         }
         Spacer(Modifier.width(10.dp))
-        Text("Arahkan tangan kirimu\nke atas fretboard", style = textStyle(13, FontWeight.Bold, lineHeight = 17))
+        Text("Arahkan tangan kirimu\nke kamera", style = textStyle(13, FontWeight.Bold, lineHeight = 17))
     }
 }

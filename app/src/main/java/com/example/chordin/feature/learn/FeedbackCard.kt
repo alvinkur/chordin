@@ -32,11 +32,13 @@ import com.example.chordin.core.ui.AppButton
 import com.example.chordin.core.ui.ButtonKind
 import com.example.chordin.data.Chord
 import com.example.chordin.data.Dot
+import com.example.chordin.data.Finger
 
 @Composable
 fun FeedbackCard(
     chord: Chord,
     phase: DetectPhase,
+    evaluation: ChordEvaluation?,
     songMode: Boolean,
     onRecalibrate: () -> Unit,
     onSkip: () -> Unit,
@@ -45,34 +47,38 @@ fun FeedbackCard(
     onNext: () -> Unit,
 ) {
     val dots = chord.dots.sortedBy { it.finger.number }
-    val missed = chord.missedFinger()
-    val correct = when (phase) {
-        DetectPhase.Searching -> 0
-        DetectPhase.Adjusting -> dots.size - 1
-        DetectPhase.Matched -> dots.size
-    }
+    val correct = evaluation?.correctFingers.orEmpty()
     val perfect = phase == DetectPhase.Matched
+    // Chord tanpa jari (mis. open string) tidak boleh membuat pembagian nol
+    val progress = when {
+        perfect -> 1f
+        dots.isEmpty() -> 0f
+        else -> correct.size.toFloat() / dots.size
+    }
+    val title = when {
+        perfect -> "${chord.name} kamu sudah pas"
+        chord.isBarre -> "Barre belum bisa dinilai"
+        phase == DetectPhase.Searching -> "Tangan belum kelihatan"
+        else -> "Hampir pas"
+    }
 
     Column(
         Modifier.padding(horizontal = 14.dp, vertical = 14.dp).fillMaxWidth()
             .sticker(
-                RoundedCornerShape(28.dp), AppColors.White, shadow = 4.dp,
+                RoundedCornerShape(28.dp), AppColors.Surface, shadow = 4.dp,
                 shadowColor = if (perfect) AppColors.Green else AppColors.Purple,
             )
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                when (phase) {
-                    DetectPhase.Searching -> "Tangan belum kelihatan"
-                    DetectPhase.Adjusting -> "Hampir pas"
-                    DetectPhase.Matched -> "${chord.name} kamu sudah pas"
-                },
+                title,
                 style = textStyle(21, FontWeight.ExtraBold, lineHeight = 27),
                 modifier = Modifier.weight(1f),
             )
             Text(
-                if (phase == DetectPhase.Searching) "0/${dots.size} jari" else "$correct dari ${dots.size} jari",
+                if (phase == DetectPhase.Searching) "0/${dots.size} jari"
+                else "${correct.size} dari ${dots.size} jari",
                 style = textStyle(13, color = AppColors.Muted),
             )
         }
@@ -82,21 +88,35 @@ fun FeedbackCard(
                 .sticker(CircleShape, AppColors.PurpleSoft, borderWidth = 1.dp),
         ) {
             Box(
-                Modifier.fillMaxHeight().fillMaxWidth(correct.toFloat() / dots.size)
+                Modifier.fillMaxHeight().fillMaxWidth(progress)
                     .background(if (perfect) AppColors.Green else AppColors.Purple),
             )
         }
         Spacer(Modifier.height(14.dp))
         if (perfect) {
             Text(
-                if (songMode) "Ditahan stabil 10 frame. Lanjut ke chord berikutnya."
-                else "Ditahan stabil 10 frame. Lepas, lalu coba bentuk ulang dari awal.",
+                if (songMode) "Bentuk chord ditahan stabil. Lanjut ke chord berikutnya."
+                else "Bentuk chord sudah pas. Lepas, lalu ulangi atau pilih chord lain.",
                 style = textStyle(14, color = AppColors.Muted, lineHeight = 18),
             )
         } else {
+            if (chord.isBarre) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .sticker(RoundedCornerShape(14.dp), AppColors.RedSoft, borderWidth = 0.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        "Telunjuk yang menekan beberapa senar (barre) belum bisa dinilai otomatis. " +
+                            "Saat latihan lagu, chord barre dilewati.",
+                        style = textStyle(13, color = AppColors.Ink, lineHeight = 18),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 dots.forEach { dot ->
-                    FingerRow(dot, phase, wrong = phase == DetectPhase.Adjusting && dot.finger == missed)
+                    FingerRow(dot, stateOf(dot.finger, phase, evaluation))
                 }
             }
             if (phase == DetectPhase.Searching) {
@@ -135,10 +155,27 @@ fun FeedbackCard(
     }
 }
 
+private enum class FingerState { Unknown, Correct, NotPressed, OffTarget }
+
+private fun stateOf(
+    finger: Finger,
+    phase: DetectPhase,
+    evaluation: ChordEvaluation?,
+): FingerState {
+    if (phase == DetectPhase.Matched) return FingerState.Correct
+    val result = evaluation?.fingerResults?.get(finger) ?: return FingerState.Unknown
+    return when {
+        result.correct -> FingerState.Correct
+        !result.pressed -> FingerState.NotPressed
+        else -> FingerState.OffTarget
+    }
+}
+
 @Composable
-private fun FingerRow(dot: Dot, phase: DetectPhase, wrong: Boolean) {
-    val searching = phase == DetectPhase.Searching
+private fun FingerRow(dot: Dot, state: FingerState) {
     val position = "senar ${dot.stringNumber}, fret ${dot.fret}"
+    val unknown = state == FingerState.Unknown
+    val wrong = state == FingerState.NotPressed || state == FingerState.OffTarget
     Row(
         Modifier.fillMaxWidth().heightIn(min = 34.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -149,33 +186,40 @@ private fun FingerRow(dot: Dot, phase: DetectPhase, wrong: Boolean) {
         Box(
             Modifier.size(18.dp).sticker(
                 CircleShape,
-                dot.finger.color.copy(alpha = if (searching) 0.45f else 1f),
-                borderColor = if (searching) AppColors.Muted else AppColors.Ink,
+                dot.finger.color.copy(alpha = if (unknown) 0.45f else 1f),
+                borderColor = if (unknown) AppColors.Muted else AppColors.Ink,
                 borderWidth = 1.dp,
             ),
         )
         Spacer(Modifier.width(10.dp))
         Text(
             dot.finger.label,
-            style = textStyle(14, FontWeight.Bold, if (searching) AppColors.Muted else AppColors.Ink),
+            style = textStyle(14, FontWeight.Bold, if (unknown) AppColors.Muted else AppColors.Ink),
             maxLines = 1,
             modifier = Modifier.width(84.dp),
         )
         Text(
-            if (wrong) "geser ke $position" else position,
+            when (state) {
+                FingerState.OffTarget -> "geser ke $position"
+                FingerState.NotPressed -> "tekan jari ini"
+                else -> position
+            },
             style = textStyle(13, color = if (wrong) AppColors.Red else AppColors.Muted),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (searching) {
-            Text("belum terdeteksi", style = textStyle(11, FontWeight.Bold, AppColors.Muted), maxLines = 1)
-        } else {
-            Icon(
-                if (wrong) AppIcons.Close else AppIcons.Check,
-                if (wrong) "Belum pas" else "Pas",
-                Modifier.size(20.dp),
-                tint = if (wrong) AppColors.Red else AppColors.GreenText,
+        when (state) {
+            FingerState.Unknown -> Text(
+                "belum terdeteksi",
+                style = textStyle(11, FontWeight.Bold, AppColors.Muted),
+                maxLines = 1,
+            )
+            FingerState.Correct -> Icon(
+                AppIcons.Check, "Pas", Modifier.size(20.dp), tint = AppColors.GreenText,
+            )
+            FingerState.NotPressed, FingerState.OffTarget -> Icon(
+                AppIcons.Close, "Belum pas", Modifier.size(20.dp), tint = AppColors.Red,
             )
         }
     }

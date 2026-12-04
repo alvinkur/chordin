@@ -1,6 +1,5 @@
 package com.example.chordin.feature.plus
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,11 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,22 +39,10 @@ import com.example.chordin.core.ui.SquareButton
 import com.example.chordin.core.ui.SquareTile
 import com.example.chordin.core.ui.Tab
 import com.example.chordin.core.ui.TabScaffold
-import kotlinx.coroutines.delay
 
 @Composable
-fun SubscribeScreen(onTab: (Tab) -> Unit, onBack: () -> Unit, onSubscribed: () -> Unit) {
-    var processing by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(processing) {
-        if (processing) {
-            delay(1800) // TODO: ganti dengan Google Play Billing
-            onSubscribed()
-        }
-    }
-    // Tombol kembali dikunci selama memproses
-    BackHandler(enabled = processing) {}
-
-    TabScaffold(Tab.Plus, premium = false, onSelect = { if (!processing) onTab(it) }) {
+fun SubscribeScreen(onTab: (Tab) -> Unit, onBack: () -> Unit, onCheckout: () -> Unit) {
+    TabScaffold(Tab.Plus, premium = false, onSelect = onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Column(Modifier.fillMaxSize().padding(bottom = BottomBarSpace + navBar)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -74,15 +56,22 @@ fun SubscribeScreen(onTab: (Tab) -> Unit, onBack: () -> Unit, onSubscribed: () -
                             .sticker(CircleShape, AppColors.Pink),
                     )
                     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 40.dp)) {
-                        SquareButton(AppIcons.Back, "Kembali", { if (!processing) onBack() })
+                        SquareButton(AppIcons.Back, "Kembali", onBack)
                         Spacer(Modifier.height(16.dp))
                         SquareTile(size = 84.dp, shadow = 4.dp) {
                             Icon(AppIcons.Crown, null, Modifier.size(48.dp), tint = AppColors.Orange)
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text("ChordIn Plus", style = textStyle(40, FontWeight.ExtraBold, lineHeight = 46))
+                        Text(
+                            "ChordIn Plus",
+                            style = textStyle(40, FontWeight.ExtraBold, AppColors.OnAccent, 46),
+                        )
                         Spacer(Modifier.height(18.dp))
-                        BodyText("Main lagunya persis kayak aslinya.", Modifier.padding(end = 70.dp), AppColors.Ink)
+                        BodyText(
+                            "Main lagunya persis kayak aslinya.",
+                            Modifier.padding(end = 70.dp),
+                            AppColors.OnAccent,
+                        )
                     }
                 }
                 Column(
@@ -99,14 +88,13 @@ fun SubscribeScreen(onTab: (Tab) -> Unit, onBack: () -> Unit, onSubscribed: () -
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AppButton(
-                    if (processing) "Memproses langganan" else "Berlangganan",
-                    onClick = { processing = true },
-                    loading = processing,
+                    "Berlangganan",
+                    onClick = onCheckout,
+                    trailingIcon = AppIcons.Chevron,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (processing) "Jangan tutup aplikasi dulu."
-                    else "Mode demo: tidak ada pembayaran sungguhan.",
+                    "Mode demo: tidak ada pembayaran sungguhan.",
                     style = textStyle(12, color = AppColors.Muted),
                 )
             }

@@ -99,9 +99,10 @@ fun CameraPermissionScreen(onBack: () -> Unit, onGranted: () -> Unit) {
         Spacer(Modifier.height(26.dp))
         Illustration(
             icon = AppIcons.Camera,
-            card = if (denied) AppColors.White else AppColors.Yellow,
+            card = if (denied) AppColors.Surface else AppColors.Yellow,
             badge = if (denied) AppIcons.Close else AppIcons.Check,
             modifier = Modifier.align(Alignment.CenterHorizontally),
+            iconTint = if (denied) AppColors.Ink else AppColors.OnAccent,
         )
         Spacer(Modifier.height(30.dp))
         Text(
@@ -120,7 +121,7 @@ fun CameraPermissionScreen(onBack: () -> Unit, onGranted: () -> Unit) {
         if (denied) {
             Column(
                 Modifier.fillMaxWidth()
-                    .sticker(RoundedCornerShape(20.dp), AppColors.White)
+                    .sticker(RoundedCornerShape(20.dp), AppColors.Surface)
                     .padding(17.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

@@ -11,6 +11,7 @@ sealed interface Route : Serializable {
     data object Library : Route
     data class Learn(val sheet: PickSheet? = null) : Route
     data class Subscribe(val songId: String? = null) : Route
+    data class SubscribePayment(val songId: String? = null) : Route
     data class SubscribeSuccess(val songId: String? = null) : Route
     data object Profile : Route
     data class ChordDetail(val name: String) : Route
