@@ -28,8 +28,8 @@ import com.example.chordin.core.ui.Page
 import com.example.chordin.core.ui.Pill
 import com.example.chordin.core.ui.SectionTitle
 import com.example.chordin.core.ui.SquareButton
-import com.example.chordin.data.SampleData
 import com.example.chordin.data.Song
+import com.example.chordin.data.repository.LocalRepositories
 
 @Composable
 fun SongDetailScreen(
@@ -38,14 +38,19 @@ fun SongDetailScreen(
     onChord: (String) -> Unit,
     onPractice: () -> Unit,
 ) {
-    val barre = song.chords.filter { SampleData.chord(it).isBarre }.distinct()
+    val barre = song.chords.filter { LocalRepositories.current.chords.chord(it).isBarre }.distinct()
 
     Page(bottom = { AppButton("Mulai latihan", onPractice, icon = AppIcons.Play) }) {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SquareButton(AppIcons.Back, "Kembali", onBack)
             Spacer(Modifier.weight(1f))
-            Pill("Plus", color = AppColors.Yellow, icon = AppIcons.Crown)
+            Pill(
+                "Plus",
+                color = AppColors.Yellow,
+                icon = AppIcons.Crown,
+                contentColor = AppColors.OnAccent,
+            )
         }
         Spacer(Modifier.height(10.dp))
         Text(song.title, style = textStyle(40, FontWeight.ExtraBold, lineHeight = 48))
@@ -68,7 +73,7 @@ fun SongDetailScreen(
                             Modifier.weight(1f).height(58.dp)
                                 .sticker(
                                     RoundedCornerShape(16.dp),
-                                    if (isBarre) AppColors.Background else AppColors.White,
+                                    if (isBarre) AppColors.Background else AppColors.Surface,
                                     borderColor = if (isBarre) AppColors.Muted else AppColors.Ink,
                                     onClick = { onChord(name) },
                                 ),
@@ -101,7 +106,7 @@ fun SongDetailScreen(
             Spacer(Modifier.height(16.dp))
             Box(
                 Modifier.fillMaxWidth()
-                    .sticker(RoundedCornerShape(20.dp), AppColors.Ink, shadow = 4.dp, shadowColor = AppColors.Purple)
+                    .sticker(RoundedCornerShape(20.dp), AppColors.Night, shadow = 4.dp, shadowColor = AppColors.Purple)
                     .horizontalScroll(rememberScrollState())
                     .padding(17.dp),
             ) {

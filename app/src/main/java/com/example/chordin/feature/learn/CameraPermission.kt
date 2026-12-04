@@ -1,5 +1,6 @@
 package com.example.chordin.feature.learn
 
+import androidx.compose.ui.semantics.Role
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -89,7 +90,8 @@ fun CameraPermissionScreen(onBack: () -> Unit, onGranted: () -> Unit) {
                     "Nanti dulu",
                     style = textStyle(15, FontWeight.Bold, AppColors.Muted),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onBack)
+                        .padding(vertical = 14.dp),
                 )
             }
         },
@@ -99,9 +101,10 @@ fun CameraPermissionScreen(onBack: () -> Unit, onGranted: () -> Unit) {
         Spacer(Modifier.height(26.dp))
         Illustration(
             icon = AppIcons.Camera,
-            card = if (denied) AppColors.White else AppColors.Yellow,
+            card = if (denied) AppColors.Surface else AppColors.Yellow,
             badge = if (denied) AppIcons.Close else AppIcons.Check,
             modifier = Modifier.align(Alignment.CenterHorizontally),
+            iconTint = if (denied) AppColors.Ink else AppColors.OnAccent,
         )
         Spacer(Modifier.height(30.dp))
         Text(
@@ -120,7 +123,7 @@ fun CameraPermissionScreen(onBack: () -> Unit, onGranted: () -> Unit) {
         if (denied) {
             Column(
                 Modifier.fillMaxWidth()
-                    .sticker(RoundedCornerShape(20.dp), AppColors.White)
+                    .sticker(RoundedCornerShape(20.dp), AppColors.Surface)
                     .padding(17.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

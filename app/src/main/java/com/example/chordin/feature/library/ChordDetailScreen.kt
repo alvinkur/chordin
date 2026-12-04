@@ -70,7 +70,7 @@ fun ChordDetailScreen(chord: Chord, onBack: () -> Unit, onPractice: () -> Unit) 
         Spacer(Modifier.height(18.dp))
         Column(
             Modifier.fillMaxWidth()
-                .sticker(RoundedCornerShape(28.dp), AppColors.White, shadow = 5.dp)
+                .sticker(RoundedCornerShape(28.dp), AppColors.Surface, shadow = 5.dp)
                 .padding(top = 16.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

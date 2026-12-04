@@ -11,13 +11,13 @@ class AppState(
     name: String = "",
     email: String = "",
     premium: Boolean = DemoConfig.START_AS_PREMIUM,
-    darkSelected: Boolean = false,
+    themeMode: ThemeMode = ThemeMode.System,
     homeLoaded: Boolean = false,
 ) {
     var name by mutableStateOf(name)
     var email by mutableStateOf(email)
     var premium by mutableStateOf(premium)
-    var darkSelected by mutableStateOf(darkSelected)
+    var themeMode by mutableStateOf(themeMode)
     var homeLoaded by mutableStateOf(homeLoaded)
 
     val firstName: String get() = name.trim().substringBefore(' ')
@@ -39,11 +39,22 @@ class AppState(
 
     companion object {
         val Saver = listSaver<AppState, Any>(
-            save = { listOf(it.name, it.email, it.premium, it.darkSelected, it.homeLoaded) },
+            save = {
+                listOf(it.name, it.email, it.premium, it.themeMode.name, it.homeLoaded)
+            },
             restore = {
+                // Format lama menyimpan darkSelected (Boolean) di indeks 3
+                val theme = when (val raw = it.getOrNull(3)) {
+                    is String -> ThemeMode.fromStorage(raw)
+                    is Boolean -> if (raw) ThemeMode.Dark else ThemeMode.System
+                    else -> ThemeMode.System
+                }
                 AppState(
-                    it[0] as String, it[1] as String,
-                    it[2] as Boolean, it[3] as Boolean, it[4] as Boolean,
+                    it[0] as String,
+                    it[1] as String,
+                    it[2] as Boolean,
+                    theme,
+                    it[4] as Boolean,
                 )
             },
         )

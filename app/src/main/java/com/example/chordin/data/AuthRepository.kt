@@ -1,5 +1,6 @@
 package com.example.chordin.data
 
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
@@ -57,6 +58,36 @@ object AuthRepository {
 
     fun logout() {
         auth.signOut()
+    }
+
+    /** Ganti password. Firebase mewajibkan login ulang dengan password sekarang. */
+    fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        val user = auth.currentUser
+        val email = user?.email
+        if (user == null || email == null) {
+            onError("Sesi berakhir. Masuk lagi untuk mengganti password.")
+            return
+        }
+        val credential = EmailAuthProvider.getCredential(email, currentPassword)
+        user.reauthenticate(credential).addOnCompleteListener { reauth ->
+            if (!reauth.isSuccessful) {
+                val code = (reauth.exception as? FirebaseAuthException)?.errorCode
+                onError(
+                    if (code == "ERROR_WRONG_PASSWORD") "Password sekarang salah."
+                    else errorMessage(reauth.exception, registering = false),
+                )
+                return@addOnCompleteListener
+            }
+            user.updatePassword(newPassword).addOnCompleteListener { update ->
+                if (update.isSuccessful) onSuccess()
+                else onError(errorMessage(update.exception, registering = false))
+            }
+        }
     }
 
     private fun FirebaseUser.toAccount(): Account {

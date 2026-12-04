@@ -82,8 +82,9 @@ fun StatusBarIcons(light: Boolean) {
 fun Pill(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = AppColors.White,
+    color: Color = AppColors.Surface,
     icon: ImageVector? = null,
+    contentColor: Color = AppColors.Ink,
 ) {
     Row(
         modifier
@@ -93,8 +94,12 @@ fun Pill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(13.dp), tint = AppColors.Ink)
-        Text(text, style = textStyle(12, FontWeight.Bold, lineHeight = 16), maxLines = 1)
+        if (icon != null) Icon(icon, null, Modifier.size(13.dp), tint = contentColor)
+        Text(
+            text,
+            style = textStyle(12, FontWeight.Bold, contentColor, 16),
+            maxLines = 1,
+        )
     }
 }
 
@@ -149,7 +154,7 @@ fun NumberedStep(number: Int, text: String) {
 fun SquareTile(
     modifier: Modifier = Modifier,
     size: Dp = 64.dp,
-    color: Color = AppColors.White,
+    color: Color = AppColors.Surface,
     shadow: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {

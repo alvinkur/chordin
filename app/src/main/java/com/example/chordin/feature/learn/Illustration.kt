@@ -25,8 +25,8 @@ fun Illustration(
     circleColor: Color = AppColors.PurpleSoft,
     circleBorder: Color = AppColors.Purple,
     badgeColor: Color = AppColors.Pink,
-    badgeTint: Color = AppColors.Ink,
-    iconTint: Color = AppColors.Ink,
+    badgeTint: Color = AppColors.OnAccent,
+    iconTint: Color = AppColors.OnAccent,
 ) {
     Box(modifier.size(width = 190.dp, height = 170.dp)) {
         Box(

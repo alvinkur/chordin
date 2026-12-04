@@ -1,5 +1,8 @@
 package com.example.chordin.feature.auth
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +130,11 @@ fun AuthScreen(onSuccess: (Account) -> Unit) {
                 loading = loading,
             )
             Spacer(Modifier.height(22.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     if (register) "Sudah punya akun? " else "Belum punya akun? ",
                     style = textStyle(14, color = AppColors.Muted),
@@ -135,7 +142,9 @@ fun AuthScreen(onSuccess: (Account) -> Unit) {
                 Text(
                     if (register) "Masuk" else "Daftar dulu",
                     style = textStyle(14, FontWeight.Bold, AppColors.Purple),
-                    modifier = Modifier.clickable { switchMode(!register) },
+                    modifier = Modifier
+                        .clickable(role = Role.Button) { switchMode(!register) }
+                        .minimumInteractiveComponentSize(),
                 )
             }
         }
@@ -144,7 +153,7 @@ fun AuthScreen(onSuccess: (Account) -> Unit) {
 
 @Composable
 private fun Hero(register: Boolean, compact: Boolean) {
-    val textColor = if (register) AppColors.Ink else AppColors.White
+    val textColor = if (register) AppColors.OnAccent else AppColors.White
     Box(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth()
             .height(if (compact) 187.dp else 298.dp)
@@ -169,7 +178,10 @@ private fun Hero(register: Boolean, compact: Boolean) {
         ) {
             Text(
                 if (register) "G" else "Am",
-                style = textStyle(if (compact) 30 else 40, FontWeight.ExtraBold, lineHeight = 46),
+                style = textStyle(
+                    if (compact) 30 else 40, FontWeight.ExtraBold,
+                    AppColors.OnAccent, 46,
+                ),
             )
         }
         Row(Modifier.padding(start = 26.dp, top = 26.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -194,8 +206,8 @@ private fun Hero(register: Boolean, compact: Boolean) {
 @Composable
 private fun ModeSwitch(register: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(47.dp)
-            .sticker(RoundedCornerShape(16.dp), AppColors.White)
+        Modifier.fillMaxWidth().height(58.dp)
+            .sticker(RoundedCornerShape(16.dp), AppColors.Surface)
             .padding(5.dp),
     ) {
         listOf(false to "Masuk", true to "Daftar").forEach { (value, label) ->
@@ -203,8 +215,8 @@ private fun ModeSwitch(register: Boolean, onChange: (Boolean) -> Unit) {
             Box(
                 Modifier.weight(1f).fillMaxHeight()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) AppColors.Ink else AppColors.White)
-                    .clickable { onChange(value) },
+                    .background(if (selected) AppColors.Night else AppColors.Surface)
+                    .selectable(selected = selected, role = Role.Tab) { onChange(value) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -262,7 +274,7 @@ private fun AppTextField(
                 Modifier.fillMaxWidth().height(52.dp)
                     .sticker(
                         RoundedCornerShape(16.dp),
-                        AppColors.White,
+                        AppColors.Surface,
                         shadow = if (focused) 3.dp else 0.dp,
                         shadowColor = AppColors.Purple,
                         borderColor = if (focused) AppColors.Ink else AppColors.Line,
@@ -276,7 +288,8 @@ private fun AppTextField(
                 }
                 if (isPassword) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).clickable { visible = !visible },
+                        Modifier.size(48.dp).clip(CircleShape)
+                        .clickable(role = Role.Button) { visible = !visible },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

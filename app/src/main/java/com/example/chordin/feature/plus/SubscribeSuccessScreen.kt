@@ -48,13 +48,13 @@ fun SubscribeSuccessScreen(songTitle: String, onContinue: () -> Unit) {
             Spacer(Modifier.height(22.dp))
             Text(
                 "Kamu sekarang anggota Plus",
-                style = textStyle(40, FontWeight.ExtraBold, lineHeight = 42),
+                style = textStyle(40, FontWeight.ExtraBold, AppColors.OnAccent, 42),
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(30.dp))
             Text(
                 "Chord original dan tablatur sudah terbuka di semua lagu Premium.",
-                style = textStyle(16, lineHeight = 24),
+                style = textStyle(16, color = AppColors.OnAccent, lineHeight = 24),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )

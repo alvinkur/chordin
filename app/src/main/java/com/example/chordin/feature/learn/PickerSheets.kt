@@ -41,21 +41,22 @@ import com.example.chordin.core.theme.sticker
 import com.example.chordin.core.theme.textStyle
 import com.example.chordin.core.ui.AppButton
 import com.example.chordin.core.ui.SquareTile
-import com.example.chordin.data.SampleData
 import com.example.chordin.data.Song
+import com.example.chordin.data.isLocked
+import com.example.chordin.data.repository.LocalRepositories
 
 @Composable
 private fun BottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxSheetHeight = maxHeight * 0.92f
         Box(
-            Modifier.fillMaxSize().background(AppColors.Ink.copy(alpha = 0.6f))
+            Modifier.fillMaxSize().background(AppColors.Night.copy(alpha = 0.6f))
                 .pointerInput(Unit) { detectTapGestures { onDismiss() } },
         )
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .heightIn(max = maxSheetHeight)
-                .sticker(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), AppColors.White)
+                .sticker(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), AppColors.Surface)
                 // Ketukan di dalam sheet tidak boleh menutupnya
                 .pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(rememberScrollState())
@@ -82,7 +83,7 @@ fun ChordPickerSheet(onDismiss: () -> Unit, onStart: (String) -> Unit) {
         Text("Chord barre belum bisa dinilai kamera.", style = textStyle(14, color = AppColors.Muted))
         Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            SampleData.chords.chunked(5).forEach { row ->
+            LocalRepositories.current.chords.chords.chunked(5).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     row.forEach { chord ->
                         val isSelected = chord.name == selected
@@ -92,7 +93,7 @@ fun ChordPickerSheet(onDismiss: () -> Unit, onStart: (String) -> Unit) {
                                 RoundedCornerShape(18.dp),
                                 color = when {
                                     isSelected -> AppColors.Purple
-                                    enabled -> AppColors.White
+                                    enabled -> AppColors.Surface
                                     else -> AppColors.Background
                                 },
                                 shadow = if (isSelected) 3.dp else 0.dp,
@@ -141,8 +142,8 @@ fun SongPickerSheet(
         Text("Chord-nya muncul berurutan, satu per satu.", style = textStyle(14, color = AppColors.Muted))
         Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            SampleData.songs.forEach { song ->
-                val locked = song.premium && !premium
+            LocalRepositories.current.songs.songs.forEach { song ->
+                val locked = song.isLocked(premium)
                 SongOption(song, selected = song.id == selected, locked = locked) {
                     if (locked) onLocked(song) else selected = song.id
                 }
@@ -157,7 +158,7 @@ fun SongPickerSheet(
         }
         Spacer(Modifier.height(16.dp))
         AppButton(
-            "Latihan ${SampleData.song(selected).title}",
+            "Latihan ${LocalRepositories.current.songs.song(selected).title}",
             { onStart(selected) },
             icon = AppIcons.Camera,
         )
@@ -170,7 +171,7 @@ private fun SongOption(song: Song, selected: Boolean, locked: Boolean, onClick: 
         Modifier.fillMaxWidth()
             .sticker(
                 RoundedCornerShape(18.dp),
-                if (selected) AppColors.PurpleSoft else AppColors.White,
+                if (selected) AppColors.PurpleSoft else AppColors.Surface,
                 shadow = if (selected) 3.dp else 0.dp,
                 shadowColor = AppColors.Purple,
                 borderColor = if (selected) AppColors.Purple else AppColors.Ink,
@@ -179,12 +180,12 @@ private fun SongOption(song: Song, selected: Boolean, locked: Boolean, onClick: 
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SquareTile(size = 40.dp, color = if (song.premium) AppColors.Yellow else AppColors.White) {
+        SquareTile(size = 40.dp, color = if (song.premium) AppColors.Yellow else AppColors.Surface) {
             Icon(
                 if (song.premium) AppIcons.Crown else AppIcons.Note,
                 null,
                 Modifier.size(20.dp),
-                tint = AppColors.Ink,
+                tint = if (song.premium) AppColors.OnAccent else AppColors.Ink,
             )
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

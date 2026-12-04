@@ -97,7 +97,7 @@ fun BottomBar(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(67.dp)
-                .sticker(RoundedCornerShape(28.dp), AppColors.White, shadow = 4.dp),
+                .sticker(RoundedCornerShape(28.dp), AppColors.Surface, shadow = 4.dp),
         )
         Row(Modifier.fillMaxSize()) {
             tabs.forEach { tab ->
@@ -127,7 +127,7 @@ private fun BottomItem(tab: Tab, selected: Boolean, onClick: () -> Unit, modifie
                 Icon(
                     tab.icon,
                     contentDescription = null,
-                    tint = if (selected) AppColors.Ink else AppColors.White,
+                    tint = if (selected) AppColors.OnAccent else AppColors.White,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(26.dp),
                 )
             }

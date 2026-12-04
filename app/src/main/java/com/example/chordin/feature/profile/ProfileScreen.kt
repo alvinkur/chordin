@@ -46,10 +46,17 @@ import com.example.chordin.core.ui.SquareTile
 import com.example.chordin.core.ui.Tab
 import com.example.chordin.core.ui.TabScaffold
 import com.example.chordin.data.AppState
+import com.example.chordin.data.ThemeMode
 
 @Composable
-fun ProfileScreen(state: AppState, onTab: (Tab) -> Unit, onLogout: () -> Unit) {
+fun ProfileScreen(
+    state: AppState,
+    onTab: (Tab) -> Unit,
+    onThemeChange: (ThemeMode) -> Unit,
+    onLogout: () -> Unit,
+) {
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var changePassword by rememberSaveable { mutableStateOf(false) }
 
     TabScaffold(Tab.Profile, state.premium, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -61,12 +68,15 @@ fun ProfileScreen(state: AppState, onTab: (Tab) -> Unit, onLogout: () -> Unit) {
             Spacer(Modifier.height(26.dp))
             Row(
                 Modifier.fillMaxWidth()
-                    .sticker(RoundedCornerShape(28.dp), AppColors.White, shadow = 4.dp)
+                    .sticker(RoundedCornerShape(28.dp), AppColors.Surface, shadow = 4.dp)
                     .padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SquareTile(size = 71.dp, color = AppColors.Pink) {
-                    Text(state.initials, style = textStyle(26, FontWeight.ExtraBold, lineHeight = 32))
+                    Text(
+                        state.initials,
+                        style = textStyle(26, FontWeight.ExtraBold, AppColors.OnAccent, 32),
+                    )
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
@@ -90,7 +100,10 @@ fun ProfileScreen(state: AppState, onTab: (Tab) -> Unit, onLogout: () -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Buka chord original", style = textStyle(15, FontWeight.Bold, AppColors.White, 18))
-                        Text("Upgrade ke ChordIn Plus", style = textStyle(13, color = AppColors.PurpleSoft, lineHeight = 17))
+                        Text(
+                            "Upgrade ke ChordIn Plus",
+                            style = textStyle(13, color = AppColors.White.copy(alpha = 0.8f), lineHeight = 17),
+                        )
                     }
                     Icon(AppIcons.Chevron, null, Modifier.size(24.dp), tint = AppColors.White)
                 }
@@ -98,19 +111,38 @@ fun ProfileScreen(state: AppState, onTab: (Tab) -> Unit, onLogout: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             SectionTitle("Tampilan")
             Spacer(Modifier.height(18.dp))
-            // Pilihan tersimpan, tetapi tema gelap belum diterapkan (desainnya belum ada)
-            Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                ThemeCard(dark = false, selected = !state.darkSelected, Modifier.weight(1f)) { state.darkSelected = false }
-                ThemeCard(dark = true, selected = state.darkSelected, Modifier.weight(1f)) { state.darkSelected = true }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ThemeMode.entries.forEach { mode ->
+                    ThemeCard(
+                        mode = mode,
+                        selected = state.themeMode == mode,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onThemeChange(mode) },
+                    )
+                }
             }
             Spacer(Modifier.height(18.dp))
-            Text("Awalnya ikut pengaturan HP-mu.", style = textStyle(13, color = AppColors.Muted))
+            Text("Pilihan tersimpan otomatis.", style = textStyle(13, color = AppColors.Muted))
             Spacer(Modifier.height(16.dp))
             SectionTitle("Akun")
             Spacer(Modifier.height(18.dp))
             Row(
                 Modifier.fillMaxWidth().height(55.dp)
-                    .sticker(RoundedCornerShape(18.dp), AppColors.White, onClick = { confirm = true })
+                    .sticker(
+                        RoundedCornerShape(18.dp), AppColors.Surface,
+                        onClick = { changePassword = true },
+                    )
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Lock, null, Modifier.size(22.dp), tint = AppColors.Purple)
+                Spacer(Modifier.width(12.dp))
+                Text("Ubah password", style = textStyle(16, FontWeight.Bold))
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().height(55.dp)
+                    .sticker(RoundedCornerShape(18.dp), AppColors.Surface, onClick = { confirm = true })
                     .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -124,16 +156,40 @@ fun ProfileScreen(state: AppState, onTab: (Tab) -> Unit, onLogout: () -> Unit) {
     if (confirm) {
         LogoutDialog(onCancel = { confirm = false }, onConfirm = onLogout)
     }
+    if (changePassword) {
+        ChangePasswordDialog(onDismiss = { changePassword = false })
+    }
 }
 
 @Composable
-private fun ThemeCard(dark: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val content = if (dark) AppColors.White else AppColors.Ink
+private fun ThemeCard(mode: ThemeMode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    // Kartu ini adalah pratinjau tema, jadi warnanya sengaja tidak ikut tema aktif
+    val background = when (mode) {
+        ThemeMode.Light -> AppColors.White
+        ThemeMode.Dark -> AppColors.Night
+        ThemeMode.System -> Color(0xFFD9D5E8)
+    }
+    val content = if (mode == ThemeMode.Dark) AppColors.White else AppColors.OnAccent
+    val icon = when (mode) {
+        ThemeMode.Light -> AppIcons.Sun
+        ThemeMode.Dark -> AppIcons.Moon
+        ThemeMode.System -> AppIcons.Contrast
+    }
+    val iconTint = when (mode) {
+        ThemeMode.Light -> AppColors.Orange
+        ThemeMode.Dark -> Color(0xFF9B84FF)
+        ThemeMode.System -> AppColors.Purple
+    }
+    val label = when (mode) {
+        ThemeMode.Light -> "Terang"
+        ThemeMode.Dark -> "Gelap"
+        ThemeMode.System -> "Sistem"
+    }
     Column(
         modifier.height(91.dp)
             .sticker(
                 RoundedCornerShape(22.dp),
-                if (dark) AppColors.Ink else AppColors.White,
+                background,
                 shadow = if (selected) 4.dp else 0.dp,
                 shadowColor = AppColors.Purple,
                 onClick = onClick,
@@ -141,15 +197,11 @@ private fun ThemeCard(dark: Boolean, selected: Boolean, modifier: Modifier, onCl
             .padding(15.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Icon(
-            if (dark) AppIcons.Moon else AppIcons.Sun,
-            null,
-            Modifier.size(24.dp),
-            tint = if (dark) Color(0xFF9B84FF) else AppColors.Orange,
-        )
+        Icon(icon, null, Modifier.size(24.dp), tint = iconTint)
         Text(
-            if (dark) "Gelap" else "Terang",
+            label,
             style = textStyle(15, if (selected) FontWeight.Bold else FontWeight.Medium, content),
+            maxLines = 1,
         )
     }
 }
@@ -159,7 +211,7 @@ private fun LogoutDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
     Dialog(onDismissRequest = onCancel) {
         Column(
             Modifier.padding(end = 5.dp, bottom = 5.dp).fillMaxWidth()
-                .sticker(RoundedCornerShape(28.dp), AppColors.White, shadow = 5.dp)
+                .sticker(RoundedCornerShape(28.dp), AppColors.Surface, shadow = 5.dp)
                 .padding(22.dp),
         ) {
             Box(

@@ -1,5 +1,10 @@
 package com.example.chordin.feature.home
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,8 +55,9 @@ import com.example.chordin.core.ui.Tab
 import com.example.chordin.core.ui.TabScaffold
 import com.example.chordin.data.AppState
 import com.example.chordin.data.DemoConfig
-import com.example.chordin.data.SampleData
 import com.example.chordin.data.Song
+import com.example.chordin.data.isLocked
+import com.example.chordin.data.repository.LocalRepositories
 import kotlinx.coroutines.delay
 
 private enum class LoadState { Loading, Failed, Ready }
@@ -64,6 +70,7 @@ fun HomeScreen(
     onSong: (Song) -> Unit,
     onContinue: () -> Unit,
 ) {
+    val repositories = LocalRepositories.current
     var load by remember {
         mutableStateOf(if (state.homeLoaded) LoadState.Ready else LoadState.Loading)
     }
@@ -104,17 +111,19 @@ fun HomeScreen(
                         Text(
                             "Lihat semua",
                             style = textStyle(14, FontWeight.SemiBold, AppColors.Purple),
-                            modifier = Modifier.alignByBaseline().clickable { onTab(Tab.Library) },
+                            modifier = Modifier.alignByBaseline()
+                                .clickable(role = Role.Button) { onTab(Tab.Library) }
+                                .minimumInteractiveComponentSize(),
                         )
                     }
                     Spacer(Modifier.height(24.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("C", "G", "Am", "Em").map(SampleData::chord).forEach { chord ->
+                        listOf("C", "G", "Am", "Em").map(repositories.chords::chord).forEach { chord ->
                             Column(
                                 Modifier.weight(1f).height(110.dp)
                                     .sticker(
                                         RoundedCornerShape(20.dp),
-                                        if (chord.name == "Am") AppColors.PurpleSoft else AppColors.White,
+                                        if (chord.name == "Am") AppColors.PurpleSoft else AppColors.Surface,
                                         onClick = { onChord(chord.name) },
                                     )
                                     .padding(top = 10.dp),
@@ -137,8 +146,8 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.height(24.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SampleData.songs.forEachIndexed { index, song ->
-                            SongRow(index + 1, song, locked = song.premium && !state.premium) { onSong(song) }
+                        repositories.songs.songs.forEachIndexed { index, song ->
+                            SongRow(index + 1, song, locked = song.isLocked(state.premium)) { onSong(song) }
                         }
                     }
                 }
@@ -166,10 +175,15 @@ private fun Header(state: AppState, onAvatar: (() -> Unit)?) {
         if (onAvatar != null) {
             Box(
                 Modifier.padding(top = 18.dp).size(52.dp)
-                    .sticker(RoundedCornerShape(18.dp), AppColors.Pink, shadow = 3.dp, onClick = onAvatar),
+                    .sticker(RoundedCornerShape(18.dp), AppColors.Pink, shadow = 3.dp, onClick = onAvatar)
+                    .semantics { contentDescription = "Buka profil" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(state.initials, style = textStyle(18, FontWeight.Bold))
+                Text(
+                    state.initials,
+                    style = textStyle(18, FontWeight.Bold, AppColors.OnAccent),
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
             }
         }
     }
@@ -184,14 +198,20 @@ private fun ContinueCard(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SquareTile {
-            Text("Am", style = textStyle(28, FontWeight.ExtraBold, lineHeight = 34))
+            Text(
+                "Am",
+                style = textStyle(28, FontWeight.ExtraBold, AppColors.OnAccent, 34),
+            )
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
-            Text("Lanjut latihan", style = textStyle(13))
-            Text("Chord Am, 3 dari 8 kali pas", style = textStyle(18, FontWeight.Bold, lineHeight = 22))
+            Text("Lanjut latihan", style = textStyle(13, color = AppColors.OnAccent))
+            Text(
+                "Chord Am, 3 dari 8 kali pas",
+                style = textStyle(18, FontWeight.Bold, AppColors.OnAccent, 22),
+            )
         }
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(AppColors.Ink),
+            Modifier.size(48.dp).clip(CircleShape).background(AppColors.Night),
             contentAlignment = Alignment.Center,
         ) {
             Icon(AppIcons.Play, "Mulai latihan", Modifier.size(28.dp), tint = AppColors.Yellow)
@@ -203,7 +223,7 @@ private fun ContinueCard(onClick: () -> Unit) {
 private fun SongRow(rank: Int, song: Song, locked: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .sticker(RoundedCornerShape(20.dp), AppColors.White, onClick = onClick)
+            .sticker(RoundedCornerShape(20.dp), AppColors.Surface, onClick = onClick)
             .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -225,7 +245,14 @@ private fun SongRow(rank: Int, song: Song, locked: Boolean, onClick: () -> Unit)
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (song.premium) Pill("Premium", color = AppColors.Yellow, icon = AppIcons.Crown)
+        if (song.premium) {
+            Pill(
+                "Premium",
+                color = AppColors.Yellow,
+                icon = AppIcons.Crown,
+                contentColor = AppColors.OnAccent,
+            )
+        }
         else Pill("Free", color = AppColors.Mint)
         Spacer(Modifier.width(14.dp))
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {

@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.example.chordin.core.theme.AppTheme
 import com.example.chordin.navigation.AppNavigation
 
 class MainActivity : ComponentActivity() {
@@ -12,9 +11,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AppTheme {
-                AppNavigation()
-            }
+            AppNavigation()
         }
     }
 }
