@@ -1,5 +1,7 @@
 package com.example.chordin.feature.song
 
+import com.example.chordin.core.ui.InfoItem
+import com.example.chordin.core.ui.InfoGrid
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,11 +59,21 @@ fun SongDetailScreen(
         Spacer(Modifier.height(8.dp))
         BodyText(song.artist)
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Chord original", color = AppColors.PurpleSoft)
-            song.capo?.let { Pill("Capo $it") }
-        }
-        Spacer(Modifier.height(14.dp))
+        Pill("Chord original", color = AppColors.PurpleSoft)
+        Spacer(Modifier.height(18.dp))
+        InfoGrid(
+            listOf(
+                InfoItem(AppIcons.Note, "Jumlah chord", "${song.chords.distinct().size} chord", AppColors.Pink),
+                InfoItem(AppIcons.Frets, "Capo", song.capo?.let { "Fret $it" } ?: "Tanpa capo", AppColors.Yellow),
+                InfoItem(
+                    AppIcons.Camera, "Latihan kamera",
+                    "${song.chords.size - song.chords.count { it in barre }} dari ${song.chords.size}",
+                    AppColors.Green,
+                ),
+                InfoItem(AppIcons.Library, "Tablatur", if (song.tablature != null) "Ada" else "Belum ada", AppColors.Blue),
+            ),
+        )
+        Spacer(Modifier.height(22.dp))
         SectionTitle("Chord di lagu ini")
         Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
