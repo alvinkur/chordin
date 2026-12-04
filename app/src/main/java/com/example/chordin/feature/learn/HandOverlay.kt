@@ -31,7 +31,7 @@ private val FINGERTIPS = mapOf(
  * Gambar kerangka tangan di atas preview kamera.
  *
  * [pose] sudah dicerminkan supaya sama dengan preview kamera depan.
- * Ujung jari yang nilainya benar diberi cincin hijau.
+ * Ujung jari yang nilainya benar diberi cincin putih (hijau dipakai jari tengah).
  */
 @Composable
 fun HandOverlay(
@@ -60,7 +60,8 @@ fun HandOverlay(
             drawCircle(finger.color, 8.dp.toPx(), center)
             drawCircle(AppColors.OnAccent, 8.dp.toPx(), center, style = Stroke(2.dp.toPx()))
             if (finger in correctFingers) {
-                drawCircle(AppColors.Green, 12.dp.toPx(), center, style = Stroke(3.dp.toPx()))
+                drawCircle(AppColors.OnAccent, 14.dp.toPx(), center, style = Stroke(1.5.dp.toPx()))
+                drawCircle(AppColors.White, 12.dp.toPx(), center, style = Stroke(3.dp.toPx()))
             }
         }
     }

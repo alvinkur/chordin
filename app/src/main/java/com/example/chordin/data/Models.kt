@@ -5,10 +5,10 @@ import com.example.chordin.core.theme.AppColors
 import java.io.Serializable
 
 enum class Finger(val number: Int, val label: String, val color: Color) {
-    Index(1, "Telunjuk", AppColors.Purple),
-    Middle(2, "Tengah", AppColors.Blue),
-    Ring(3, "Manis", AppColors.Yellow),
-    Pinky(4, "Kelingking", AppColors.Pink),
+    Index(1, "Telunjuk", AppColors.FingerIndex),
+    Middle(2, "Tengah", AppColors.FingerMiddle),
+    Ring(3, "Manis", AppColors.FingerRing),
+    Pinky(4, "Kelingking", AppColors.FingerPinky),
 }
 
 /** string: 0 = senar 6 (E rendah, kiri), 5 = senar 1 (e tinggi, kanan). */
