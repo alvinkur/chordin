@@ -68,6 +68,6 @@ fun CameraTopBar(title: String, icon: ImageVector, onClose: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.size(44.dp))
+        Spacer(Modifier.size(48.dp))
     }
 }

@@ -91,7 +91,7 @@ fun SquareButton(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier.size(44.dp).sticker(RoundedCornerShape(14.dp), AppColors.Surface, onClick = onClick),
+        modifier.size(48.dp).sticker(RoundedCornerShape(14.dp), AppColors.Surface, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(22.dp), tint = AppColors.Ink)

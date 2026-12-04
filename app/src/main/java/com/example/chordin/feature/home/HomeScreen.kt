@@ -1,5 +1,10 @@
 package com.example.chordin.feature.home
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +111,9 @@ fun HomeScreen(
                         Text(
                             "Lihat semua",
                             style = textStyle(14, FontWeight.SemiBold, AppColors.Purple),
-                            modifier = Modifier.alignByBaseline().clickable { onTab(Tab.Library) },
+                            modifier = Modifier.alignByBaseline()
+                                .clickable(role = Role.Button) { onTab(Tab.Library) }
+                                .minimumInteractiveComponentSize(),
                         )
                     }
                     Spacer(Modifier.height(24.dp))
@@ -168,10 +175,15 @@ private fun Header(state: AppState, onAvatar: (() -> Unit)?) {
         if (onAvatar != null) {
             Box(
                 Modifier.padding(top = 18.dp).size(52.dp)
-                    .sticker(RoundedCornerShape(18.dp), AppColors.Pink, shadow = 3.dp, onClick = onAvatar),
+                    .sticker(RoundedCornerShape(18.dp), AppColors.Pink, shadow = 3.dp, onClick = onAvatar)
+                    .semantics { contentDescription = "Buka profil" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(state.initials, style = textStyle(18, FontWeight.Bold, AppColors.OnAccent))
+                Text(
+                    state.initials,
+                    style = textStyle(18, FontWeight.Bold, AppColors.OnAccent),
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
             }
         }
     }

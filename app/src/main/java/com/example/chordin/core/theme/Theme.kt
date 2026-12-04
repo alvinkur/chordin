@@ -1,5 +1,6 @@
 package com.example.chordin.core.theme
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -150,7 +151,7 @@ fun Modifier.sticker(
     .clip(shape)
     .background(color)
     .border(borderWidth, borderColor, shape)
-    .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
 
 @Composable
 fun AppTheme(

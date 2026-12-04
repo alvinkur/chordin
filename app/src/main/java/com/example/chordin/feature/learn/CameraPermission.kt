@@ -1,5 +1,6 @@
 package com.example.chordin.feature.learn
 
+import androidx.compose.ui.semantics.Role
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -89,7 +90,8 @@ fun CameraPermissionScreen(onBack: () -> Unit, onGranted: () -> Unit) {
                     "Nanti dulu",
                     style = textStyle(15, FontWeight.Bold, AppColors.Muted),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onBack)
+                        .padding(vertical = 14.dp),
                 )
             }
         },

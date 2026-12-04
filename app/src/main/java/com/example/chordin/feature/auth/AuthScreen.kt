@@ -1,5 +1,8 @@
 package com.example.chordin.feature.auth
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +130,11 @@ fun AuthScreen(onSuccess: (Account) -> Unit) {
                 loading = loading,
             )
             Spacer(Modifier.height(22.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     if (register) "Sudah punya akun? " else "Belum punya akun? ",
                     style = textStyle(14, color = AppColors.Muted),
@@ -135,7 +142,9 @@ fun AuthScreen(onSuccess: (Account) -> Unit) {
                 Text(
                     if (register) "Masuk" else "Daftar dulu",
                     style = textStyle(14, FontWeight.Bold, AppColors.Purple),
-                    modifier = Modifier.clickable { switchMode(!register) },
+                    modifier = Modifier
+                        .clickable(role = Role.Button) { switchMode(!register) }
+                        .minimumInteractiveComponentSize(),
                 )
             }
         }
@@ -197,7 +206,7 @@ private fun Hero(register: Boolean, compact: Boolean) {
 @Composable
 private fun ModeSwitch(register: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(47.dp)
+        Modifier.fillMaxWidth().height(58.dp)
             .sticker(RoundedCornerShape(16.dp), AppColors.Surface)
             .padding(5.dp),
     ) {
@@ -207,7 +216,7 @@ private fun ModeSwitch(register: Boolean, onChange: (Boolean) -> Unit) {
                 Modifier.weight(1f).fillMaxHeight()
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (selected) AppColors.Night else AppColors.Surface)
-                    .clickable { onChange(value) },
+                    .selectable(selected = selected, role = Role.Tab) { onChange(value) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -279,7 +288,8 @@ private fun AppTextField(
                 }
                 if (isPassword) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).clickable { visible = !visible },
+                        Modifier.size(48.dp).clip(CircleShape)
+                        .clickable(role = Role.Button) { visible = !visible },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

@@ -1,5 +1,6 @@
 package com.example.chordin.feature.profile
 
+import androidx.compose.ui.semantics.Role
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -186,7 +187,8 @@ private fun PasswordField(
                     inner()
                 }
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable { visible = !visible },
+                    Modifier.size(48.dp).clip(CircleShape)
+                        .clickable(role = Role.Button) { visible = !visible },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

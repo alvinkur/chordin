@@ -1,5 +1,8 @@
 package com.example.chordin.feature.library
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,12 +87,18 @@ fun LibraryScreen(premium: Boolean, onTab: (Tab) -> Unit, onChord: (String) -> U
 @Composable
 private fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.height(36.dp)
-            .sticker(CircleShape, if (selected) AppColors.Night else AppColors.Surface, onClick = onClick)
-            .padding(horizontal = 16.dp),
+        Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .minimumInteractiveComponentSize(),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = textStyle(14, FontWeight.Bold, if (selected) AppColors.White else AppColors.Ink))
+        Box(
+            Modifier.height(36.dp)
+                .sticker(CircleShape, if (selected) AppColors.Night else AppColors.Surface)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = textStyle(14, FontWeight.Bold, if (selected) AppColors.White else AppColors.Ink))
+        }
     }
 }
 
