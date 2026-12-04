@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Katalog chord dan lagu: semua pengguna yang masuk boleh membaca,
+// hanya akun admin yang boleh menulis. Ganti UID di bawah dengan UID akun admin
+// (Firebase Console > Authentication > Users > User UID).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'GANTI_DENGAN_UID_ADMIN';
+    }
+
+    match /chords/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /songs/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

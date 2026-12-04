@@ -123,6 +123,13 @@ fun BodyText(text: String, modifier: Modifier = Modifier, color: Color = AppColo
     Text(text, style = textStyle(16, color = color, lineHeight = 24), modifier = modifier)
 }
 
+/** Nama chord panjang (Cmaj7, Asus4) diperkecil supaya tidak menabrak elemen di sebelahnya. */
+fun chordNameSize(name: String, normal: Int): Int = when {
+    name.length <= 3 -> normal
+    name.length == 4 -> normal * 9 / 10
+    else -> normal * 7 / 10
+}
+
 @Composable
 fun FingerLegend(modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

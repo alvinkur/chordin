@@ -1,5 +1,6 @@
 package com.example.chordin.feature.library
 
+import com.example.chordin.core.ui.chordNameSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -110,7 +111,7 @@ private fun ChordTile(chord: Chord, modifier: Modifier, onClick: () -> Unit) {
     ) {
         Text(
             chord.name,
-            style = textStyle(38, FontWeight.ExtraBold, lineHeight = 44),
+            style = textStyle(chordNameSize(chord.name, 38), FontWeight.ExtraBold, lineHeight = 44),
             modifier = Modifier.padding(start = 15.dp, top = 5.dp),
         )
         ChordDiagram(

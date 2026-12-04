@@ -57,6 +57,7 @@ fun ProfileScreen(
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     var changePassword by rememberSaveable { mutableStateOf(false) }
+    var license by rememberSaveable { mutableStateOf(false) }
 
     TabScaffold(Tab.Profile, state.premium, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -142,6 +143,17 @@ fun ProfileScreen(
             Spacer(Modifier.height(12.dp))
             Row(
                 Modifier.fillMaxWidth().height(55.dp)
+                    .sticker(RoundedCornerShape(18.dp), AppColors.Surface, onClick = { license = true })
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Info, null, Modifier.size(22.dp), tint = AppColors.Purple)
+                Spacer(Modifier.width(12.dp))
+                Text("Lisensi data chord", style = textStyle(16, FontWeight.Bold))
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().height(55.dp)
                     .sticker(RoundedCornerShape(18.dp), AppColors.Surface, onClick = { confirm = true })
                     .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -158,6 +170,9 @@ fun ProfileScreen(
     }
     if (changePassword) {
         ChangePasswordDialog(onDismiss = { changePassword = false })
+    }
+    if (license) {
+        LicenseDialog(onDismiss = { license = false })
     }
 }
 

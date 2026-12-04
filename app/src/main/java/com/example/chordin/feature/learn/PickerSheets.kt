@@ -1,5 +1,6 @@
 package com.example.chordin.feature.learn
 
+import com.example.chordin.core.ui.chordNameSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -107,7 +108,7 @@ fun ChordPickerSheet(onDismiss: () -> Unit, onStart: (String) -> Unit) {
                             Text(
                                 chord.name,
                                 style = textStyle(
-                                    19, FontWeight.ExtraBold,
+                                    chordNameSize(chord.name, 19), FontWeight.ExtraBold,
                                     when {
                                         isSelected -> AppColors.White
                                         enabled -> AppColors.Ink

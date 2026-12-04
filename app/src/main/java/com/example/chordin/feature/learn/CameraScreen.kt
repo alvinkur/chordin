@@ -1,5 +1,6 @@
 package com.example.chordin.feature.learn
 
+import com.example.chordin.core.ui.chordNameSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -288,7 +289,14 @@ private fun ColumnScope.TargetBadge(name: String, next: String?, perfect: Boolea
                 ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(name, style = textStyle(52, FontWeight.ExtraBold, AppColors.OnAccent, 60))
+                Text(
+                    name,
+                    style = textStyle(
+                        if (name.length >= 5) 34 else chordNameSize(name, 52),
+                        FontWeight.ExtraBold, AppColors.OnAccent, 60,
+                    ),
+                    maxLines = 1,
+                )
             }
             if (next != null) {
                 Spacer(Modifier.width(14.dp))
