@@ -231,7 +231,14 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 SongDetailScreen(
                     song = song,
                     onBack = navigator::pop,
-                    onChord = { navigator.push(Route.ChordDetail(it)) },
+                    onChord = { name ->
+                        // Chord hasil transpose bisa belum ada di katalog; jangan buka halaman yang akan crash
+                        if (repositories.chords.chords.any { it.name == name }) {
+                            navigator.push(Route.ChordDetail(name))
+                        } else {
+                            Toast.makeText(context, "Diagram jari $name belum tersedia.", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onPractice = { startPractice(Practice(songId = route.id)) },
                     premium = state.premium,
                     arrangements = state.arrangements,

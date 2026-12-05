@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +42,12 @@ import com.example.chordin.data.model.Chord
 import com.example.chordin.data.model.Arrangement as SongArrangement
 import com.example.chordin.data.model.Song
 import com.example.chordin.data.model.canEditArrangements
+import com.example.chordin.data.model.chordsMissingFrom
+import com.example.chordin.data.model.transposed
+import com.example.chordin.data.model.withCapo
+import com.example.chordin.data.model.Transpose
 import com.example.chordin.data.model.forSong
+import com.example.chordin.data.model.netShift
 import com.example.chordin.data.model.updateLine
 import com.example.chordin.data.model.withChordAt
 import com.example.chordin.data.model.withoutChordAt
@@ -68,6 +74,9 @@ fun SongDetailScreen(
         knownCount = mine.size
     }
     val selected = mine.firstOrNull { it.id == selectedId }
+    // Pergeseran nada dihitung dari perbandingan dengan lagu asli, tidak disimpan
+    val shift = selected?.let { netShift(song.sections, it.sections) }
+    val shownKey = song.key?.let { key -> if (shift != null && shift != 0) Transpose.chord(key, shift) else key }
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     // Ganti versi atau hapus ulikan: sheet edit yang terbuka tidak berlaku lagi
     LaunchedEffect(selected?.id) { editing = null }
@@ -94,7 +103,7 @@ fun SongDetailScreen(
         BodyText(song.artist)
         Spacer(Modifier.height(10.dp))
         Pill(
-            if (song.hasSheet) listOfNotNull(song.key?.let { "Kunci $it" }, song.tempo?.let { "$it BPM" })
+            if (song.hasSheet) listOfNotNull(shownKey?.let { "Kunci $it" }, song.tempo?.let { "$it BPM" })
                 .joinToString(" · ").ifEmpty { "Lirik & chord" }
             else "Chord original",
             color = AppColors.PurpleSoft,
@@ -103,7 +112,11 @@ fun SongDetailScreen(
         InfoGrid(
             listOf(
                 InfoItem(AppIcons.Note, "Jumlah chord", "${song.chords.distinct().size} chord", AppColors.Pink),
-                InfoItem(AppIcons.Frets, "Capo", song.capo?.let { "Fret $it" } ?: "Tanpa capo", AppColors.Yellow),
+                InfoItem(
+                    AppIcons.Frets, "Capo",
+                    (if (selected != null) selected.capo else song.capo)?.let { "Fret $it" } ?: "Tanpa capo",
+                    AppColors.Yellow,
+                ),
                 InfoItem(
                     AppIcons.Camera, "Latihan kamera",
                     "${song.chords.size - song.chords.count { it in barre }} dari ${song.chords.size}",
@@ -129,6 +142,38 @@ fun SongDetailScreen(
                     style = textStyle(13, FontWeight.Bold, AppColors.Purple, lineHeight = 18),
                 )
                 Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StepperCard(
+                        "Geser nada",
+                        when {
+                            shift == null -> "Diubah"
+                            shift == 0 -> "Nada asli"
+                            shift > 0 -> "+$shift semiton"
+                            else -> "\u2212${-shift} semiton"
+                        },
+                        onMinus = { onChangeArrangement(selected.transposed(-1)) },
+                        onPlus = { onChangeArrangement(selected.transposed(1)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    val capo = selected.capo ?: 0
+                    StepperCard(
+                        "Capo", if (capo == 0) "Tanpa" else "Fret $capo",
+                        onMinus = { onChangeArrangement(selected.withCapo(capo - 1)) },
+                        onPlus = { onChangeArrangement(selected.withCapo(capo + 1)) },
+                        minusEnabled = capo > 0, plusEnabled = capo < 12,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                val known = LocalRepositories.current.chords.chords.map { it.name }.toSet()
+                val missing = selected.sections.chordsMissingFrom(known)
+                if (missing.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Belum ada diagram jari di katalog untuk ${missing.joinToString()}.",
+                        style = textStyle(12, color = AppColors.Muted, lineHeight = 18),
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
             }
             ChordSheet(
                 sections = selected?.sections ?: song.sections,
@@ -281,3 +326,43 @@ private fun VersionChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /** Posisi di lirik yang sedang diedit. */
 private data class EditTarget(val section: Int, val line: Int, val offset: Int, val chord: String?, val word: String)
+
+/** Kartu dengan label, nilai, dan tombol kurang/tambah. */
+@Composable
+private fun StepperCard(
+    label: String,
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    modifier: Modifier = Modifier,
+    minusEnabled: Boolean = true,
+    plusEnabled: Boolean = true,
+) {
+    Row(
+        modifier.sticker(RoundedCornerShape(18.dp), AppColors.Surface).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = textStyle(12, color = AppColors.Muted), maxLines = 1)
+            Text(value, style = textStyle(15, FontWeight.ExtraBold), maxLines = 1)
+        }
+        StepButton("\u2212", minusEnabled, onMinus)
+        Spacer(Modifier.size(6.dp))
+        StepButton("+", plusEnabled, onPlus)
+    }
+}
+
+@Composable
+private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).sticker(
+            RoundedCornerShape(12.dp),
+            if (enabled) AppColors.PurpleSoft else AppColors.Background,
+            borderColor = if (enabled) AppColors.Ink else AppColors.Line,
+            onClick = if (enabled) onClick else null,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = textStyle(20, FontWeight.ExtraBold, if (enabled) AppColors.Ink else AppColors.Muted))
+    }
+}
