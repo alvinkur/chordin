@@ -125,7 +125,7 @@ fun HomeScreen(
                                 Modifier.weight(1f).height(110.dp)
                                     .sticker(
                                         RoundedCornerShape(20.dp),
-                                        if (chord.name == "Am") AppColors.PurpleSoft else AppColors.Surface,
+                                        AppColors.Surface,
                                         onClick = { onChord(chord.name) },
                                     )
                                     .padding(top = 10.dp),
