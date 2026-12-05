@@ -29,14 +29,14 @@ import com.example.chordin.core.ui.SquareTile
 import com.example.chordin.data.model.Chord
 
 @Composable
-fun SubscribeSuccessScreen(songTitle: String, onContinue: () -> Unit) {
+fun SubscribeSuccessScreen(continueLabel: String, onContinue: () -> Unit) {
     // Setelah berlangganan, tombol kembali diarahkan sama seperti tombol utama
     BackHandler(onBack = onContinue)
 
     Page(
         background = AppColors.Yellow,
         bottom = {
-            AppButton("Lanjut ke lagu $songTitle", onContinue, kind = ButtonKind.Dark)
+            AppButton(continueLabel, onContinue, kind = ButtonKind.Dark)
         },
     ) {
         Spacer(Modifier.height(56.dp))
@@ -54,7 +54,7 @@ fun SubscribeSuccessScreen(songTitle: String, onContinue: () -> Unit) {
             )
             Spacer(Modifier.height(30.dp))
             Text(
-                "Chord original dan tablatur sudah terbuka di semua lagu Premium.",
+                "Fitur ulik sudah terbuka. Pilih \"Versi saya\" di sebuah lagu, lalu ketuk chord untuk mengubahnya.",
                 style = textStyle(16, color = AppColors.OnAccent, lineHeight = 24),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 20.dp),

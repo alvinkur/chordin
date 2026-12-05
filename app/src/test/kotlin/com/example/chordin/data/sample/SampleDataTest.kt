@@ -59,4 +59,14 @@ class SampleDataTest {
             }
         }
     }
+
+    @Test
+    fun `semua lagu bawaan gratis karena yang premium adalah fitur ulik`() {
+        SampleData.songs.forEach { assertTrue("${it.title}: terkunci", !it.premium) }
+    }
+
+    @Test
+    fun `lagu bertablatur tetap punya halaman detail`() {
+        assertTrue(SampleData.song("sial").tablature != null)
+    }
 }

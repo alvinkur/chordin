@@ -153,7 +153,8 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
     fun openSong(song: Song) {
         when {
             song.isLocked(state.premium) -> navigator.push(Route.Subscribe(song.id))
-            song.premium || song.hasSheet -> navigator.push(Route.SongDetail(song.id))
+            // Lagu dengan lirik atau tablatur punya halaman detail; sisanya langsung latihan
+            song.premium || song.hasSheet || song.tablature != null -> navigator.push(Route.SongDetail(song.id))
             else -> startPractice(Practice(songId = song.id))
         }
     }
@@ -255,7 +256,7 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 SubscribeScreen(
                     onTab = navigator::openTab,
                     onBack = navigator::pop,
-                    onCheckout = { navigator.push(Route.SubscribePayment(route.songId)) },
+                    onCheckout = { plan -> navigator.push(Route.SubscribePayment(route.songId, plan)) },
                 )
             }
 
@@ -263,6 +264,7 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 LaunchedEffect(Unit) { navigator.reset(Route.Home) }
             } else {
                 SubscribePaymentScreen(
+                    plan = route.plan,
                     onBack = navigator::pop,
                     onPaid = {
                         // Ganti rute dulu supaya pengalihan Premium di atas tidak terpicu
@@ -274,10 +276,13 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
             }
 
             is Route.SubscribeSuccess -> {
-                // Berlangganan dari tab Plus mengarah ke lagu Premium pertama (sesuai desain)
-                val song = repositories.songs.song(route.songId ?: "sial")
+                // Berlangganan dari tab Plus mengarah ke lagu pertama yang punya lirik, tempat fitur ulik dipakai
+                val song = repositories.songs.song(
+                    route.songId ?: repositories.songs.songs.firstOrNull { it.hasSheet }?.id ?: "sial",
+                )
                 SubscribeSuccessScreen(
-                    songTitle = song.title,
+                    // Dari lagu terkunci: kembali ke lagu itu. Dari tab Plus: langsung mengulik.
+                    continueLabel = if (route.songId != null) "Lanjut ke lagu ${song.title}" else "Mulai mengulik",
                     onContinue = { navigator.reset(Route.Home, Route.SongDetail(song.id)) },
                 )
             }

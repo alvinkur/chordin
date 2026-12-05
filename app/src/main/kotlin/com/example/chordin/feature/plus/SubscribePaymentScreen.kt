@@ -40,9 +40,8 @@ import com.example.chordin.core.ui.Pill
 import com.example.chordin.core.ui.SectionTitle
 import com.example.chordin.core.ui.SquareButton
 import com.example.chordin.core.ui.SquareTile
+import com.example.chordin.data.model.PlusPlan
 import kotlinx.coroutines.delay
-
-private const val PRICE = "Rp 29.000"
 
 private enum class PaymentMethod(val title: String, val badge: String, val detail: String) {
     Gopay("GoPay", "GP", "Dompet digital"),
@@ -55,7 +54,8 @@ private enum class PaymentMethod(val title: String, val badge: String, val detai
  * sebentar lalu mengaktifkan status Plus lokal.
  */
 @Composable
-fun SubscribePaymentScreen(onBack: () -> Unit, onPaid: () -> Unit) {
+fun SubscribePaymentScreen(plan: PlusPlan, onBack: () -> Unit, onPaid: () -> Unit) {
+    val price = plan.price
     var method by rememberSaveable { mutableStateOf(PaymentMethod.Gopay) }
     var processing by rememberSaveable { mutableStateOf(false) }
 
@@ -72,7 +72,7 @@ fun SubscribePaymentScreen(onBack: () -> Unit, onPaid: () -> Unit) {
         background = AppColors.Background,
         bottom = {
             AppButton(
-                if (processing) "Memproses pembayaran" else "Bayar $PRICE (Demo)",
+                if (processing) "Memproses pembayaran" else "Bayar $price (Demo)",
                 onClick = { processing = true },
                 loading = processing,
                 icon = AppIcons.Card,
@@ -109,9 +109,9 @@ fun SubscribePaymentScreen(onBack: () -> Unit, onPaid: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("ChordIn Plus", style = textStyle(17, FontWeight.Bold))
-                Text("Langganan bulanan", style = textStyle(13, color = AppColors.Muted))
+                Text("Langganan ${plan.label.lowercase()}", style = textStyle(13, color = AppColors.Muted))
             }
-            Text(PRICE, style = textStyle(18, FontWeight.ExtraBold))
+            Text(price, style = textStyle(18, FontWeight.ExtraBold))
         }
         Spacer(Modifier.height(14.dp))
 
@@ -123,7 +123,7 @@ fun SubscribePaymentScreen(onBack: () -> Unit, onPaid: () -> Unit) {
             Row {
                 Text("Subtotal", style = textStyle(14, color = AppColors.Muted))
                 Spacer(Modifier.weight(1f))
-                Text(PRICE, style = textStyle(14))
+                Text(price, style = textStyle(14))
             }
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.Line))
@@ -131,7 +131,7 @@ fun SubscribePaymentScreen(onBack: () -> Unit, onPaid: () -> Unit) {
             Row {
                 Text("Total", style = textStyle(16, FontWeight.Bold))
                 Spacer(Modifier.weight(1f))
-                Text(PRICE, style = textStyle(18, FontWeight.ExtraBold, AppColors.Purple))
+                Text(price, style = textStyle(18, FontWeight.ExtraBold, AppColors.Purple))
             }
         }
         Spacer(Modifier.height(26.dp))

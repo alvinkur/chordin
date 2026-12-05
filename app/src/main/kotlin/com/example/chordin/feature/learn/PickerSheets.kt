@@ -124,7 +124,7 @@ fun SongPickerSheet(
                 }
             }
         }
-        if (!premium) {
+        if (LocalRepositories.current.songs.songs.any { it.isLocked(premium) }) {
             Spacer(Modifier.height(10.dp))
             Text(
                 "Lagu dengan gembok membuka halaman ChordIn Plus.",
