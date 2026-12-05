@@ -243,7 +243,7 @@ object SampleData {
         Song("tak-segampang-itu", "Tak Segampang Itu", "Anggi Marito", listOf("C", "G", "Am", "F", "Dm", "G")),
         Song(
             "sial", "Sial", "Mahalini", listOf("C", "G", "Am", "F", "Dm", "G"),
-            premium = true, capo = 1,
+            capo = 1,
             tablature = """
                 e|-----0-----0-------|-----1-----1-----|
                 B|---1---1-----1-----|---3---3-----3---|
@@ -253,7 +253,7 @@ object SampleData {
         ),
         Song("mangu", "Mangu", "Fourtwnty", listOf("Em", "C", "G", "D", "Am")),
         Song("rumah-ke-rumah", "Rumah ke Rumah", "Hindia",
-            listOf("C", "G", "Am", "Em", "F", "C", "Dm", "G", "C"), premium = true),
+            listOf("C", "G", "Am", "Em", "F", "C", "Dm", "G", "C")),
     ) + publicDomainSongs
 
     fun chord(name: String): Chord = chords.first { it.name == name }

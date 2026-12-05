@@ -153,7 +153,8 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
     fun openSong(song: Song) {
         when {
             song.isLocked(state.premium) -> navigator.push(Route.Subscribe(song.id))
-            song.premium || song.hasSheet -> navigator.push(Route.SongDetail(song.id))
+            // Lagu dengan lirik atau tablatur punya halaman detail; sisanya langsung latihan
+            song.premium || song.hasSheet || song.tablature != null -> navigator.push(Route.SongDetail(song.id))
             else -> startPractice(Practice(songId = song.id))
         }
     }
