@@ -1,5 +1,7 @@
 package com.example.chordin.navigation
 
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -18,11 +20,16 @@ import com.example.chordin.core.ui.StatusBarIcons
 import com.example.chordin.core.ui.Tab
 import com.example.chordin.data.AppState
 import com.example.chordin.data.model.Chord
+import com.example.chordin.data.model.MAX_ARRANGEMENTS_PER_SONG
 import com.example.chordin.data.model.Practice
 import com.example.chordin.data.model.PracticeHistory
 import com.example.chordin.data.model.RecentPractice
 import com.example.chordin.data.model.Song
 import com.example.chordin.data.model.ThemeMode
+import com.example.chordin.data.model.canEditArrangements
+import com.example.chordin.data.model.forSong
+import com.example.chordin.data.model.nextArrangementName
+import com.example.chordin.data.model.toArrangement
 import com.example.chordin.data.model.isLocked
 import com.example.chordin.data.repository.AuthRepository
 import com.example.chordin.data.repository.LocalRepositories
@@ -48,6 +55,7 @@ import com.example.chordin.feature.plus.SubscribeSuccessScreen
 import com.example.chordin.feature.profile.ProfileScreen
 import com.example.chordin.feature.song.SongDetailScreen
 import com.example.chordin.feature.splash.SplashScreen
+import java.util.UUID
 import kotlinx.coroutines.launch
 
 @Composable
@@ -78,6 +86,58 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
         scope.launch { PracticeHistoryRepository.save(context, email, snapshot) }
     }
 
+    // Ulikan dimuat tiap akun berganti
+    LaunchedEffect(state.email) {
+        val email = state.email
+        if (email.isBlank()) return@LaunchedEffect
+        runCatching { repositories.arrangements.list() }
+            .onSuccess { if (state.email == email) state.arrangements = it }
+            .onFailure { Log.w("AppNavigation", "Gagal memuat ulikan", it) }
+    }
+
+    fun createArrangement(song: Song) {
+        if (!canEditArrangements(state.premium)) {
+            navigator.push(Route.Subscribe(song.id))
+            return
+        }
+        val existing = state.arrangements.forSong(song.id)
+        if (existing.size >= MAX_ARRANGEMENTS_PER_SONG) {
+            Toast.makeText(context, "Maksimal $MAX_ARRANGEMENTS_PER_SONG ulikan per lagu.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val created = song.toArrangement(UUID.randomUUID().toString(), nextArrangementName(existing), System.currentTimeMillis())
+        state.arrangements = state.arrangements + created
+        scope.launch {
+            runCatching { repositories.arrangements.save(created) }.onFailure {
+                Log.w("AppNavigation", "Gagal menyimpan ulikan", it)
+                state.arrangements = state.arrangements - created
+                Toast.makeText(context, "Gagal menyimpan ulikan. Coba lagi.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun updateArrangement(changed: com.example.chordin.data.model.Arrangement) {
+        val stamped = changed.copy(updatedAt = System.currentTimeMillis())
+        state.arrangements = state.arrangements.map { if (it.id == stamped.id) stamped else it }
+        scope.launch {
+            runCatching { repositories.arrangements.save(stamped) }.onFailure {
+                Log.w("AppNavigation", "Gagal menyimpan perubahan ulikan", it)
+                Toast.makeText(context, "Gagal menyimpan perubahan. Coba lagi.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun deleteArrangement(target: com.example.chordin.data.model.Arrangement) {
+        state.arrangements = state.arrangements - target
+        scope.launch {
+            runCatching { repositories.arrangements.delete(target.id) }.onFailure {
+                Log.w("AppNavigation", "Gagal menghapus ulikan", it)
+                state.arrangements = state.arrangements + target
+                Toast.makeText(context, "Gagal menghapus ulikan. Coba lagi.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     // Tema tersimpan dimuat sekali saat aplikasi dibuka
     LaunchedEffect(Unit) { state.themeMode = ThemeRepository.read(context) }
 
@@ -93,7 +153,7 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
     fun openSong(song: Song) {
         when {
             song.isLocked(state.premium) -> navigator.push(Route.Subscribe(song.id))
-            song.premium -> navigator.push(Route.SongDetail(song.id))
+            song.premium || song.hasSheet -> navigator.push(Route.SongDetail(song.id))
             else -> startPractice(Practice(songId = song.id))
         }
     }
@@ -166,12 +226,20 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 onPractice = { startPractice(Practice(chordName = route.name)) },
             )
 
-            is Route.SongDetail -> SongDetailScreen(
-                song = repositories.songs.song(route.id),
-                onBack = navigator::pop,
-                onChord = { navigator.push(Route.ChordDetail(it)) },
-                onPractice = { startPractice(Practice(songId = route.id)) },
-            )
+            is Route.SongDetail -> {
+                val song = repositories.songs.song(route.id)
+                SongDetailScreen(
+                    song = song,
+                    onBack = navigator::pop,
+                    onChord = { navigator.push(Route.ChordDetail(it)) },
+                    onPractice = { startPractice(Practice(songId = route.id)) },
+                    premium = state.premium,
+                    arrangements = state.arrangements,
+                    onCreateArrangement = { createArrangement(song) },
+                    onDeleteArrangement = ::deleteArrangement,
+                    onChangeArrangement = ::updateArrangement,
+                )
+            }
 
             is Route.Subscribe -> if (state.premium) {
                 // Rute Subscribe untuk user Premium langsung ke Home

@@ -5,12 +5,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.example.chordin.data.repository.FirestoreArrangementRepository
 import com.example.chordin.data.repository.FirestoreCatalog
 import com.example.chordin.data.repository.Repositories
 import com.example.chordin.navigation.AppNavigation
 
 class MainActivity : ComponentActivity() {
     private val catalog = FirestoreCatalog()
+    private val arrangements = FirestoreArrangementRepository()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -19,7 +21,12 @@ class MainActivity : ComponentActivity() {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         catalog.start(seedOnSignIn = debuggable && intent.getBooleanExtra(EXTRA_SEED_CATALOG, false))
         setContent {
-            AppNavigation(Repositories(chords = catalog, songs = catalog, catalog = catalog))
+            AppNavigation(
+                Repositories(
+                    chords = catalog, songs = catalog, catalog = catalog,
+                    arrangements = arrangements,
+                ),
+            )
         }
     }
 

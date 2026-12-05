@@ -13,6 +13,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -23,6 +29,7 @@ import com.example.chordin.core.theme.AppIcons
 import com.example.chordin.core.theme.sticker
 import com.example.chordin.core.theme.textStyle
 import com.example.chordin.core.ui.AppButton
+import com.example.chordin.core.ui.ButtonKind
 import com.example.chordin.core.ui.BodyText
 import com.example.chordin.core.ui.InfoGrid
 import com.example.chordin.core.ui.InfoItem
@@ -31,7 +38,13 @@ import com.example.chordin.core.ui.Pill
 import com.example.chordin.core.ui.SectionTitle
 import com.example.chordin.core.ui.SquareButton
 import com.example.chordin.data.model.Chord
+import com.example.chordin.data.model.Arrangement as SongArrangement
 import com.example.chordin.data.model.Song
+import com.example.chordin.data.model.canEditArrangements
+import com.example.chordin.data.model.forSong
+import com.example.chordin.data.model.updateLine
+import com.example.chordin.data.model.withChordAt
+import com.example.chordin.data.model.withoutChordAt
 import com.example.chordin.data.repository.LocalRepositories
 
 @Composable
@@ -40,27 +53,52 @@ fun SongDetailScreen(
     onBack: () -> Unit,
     onChord: (String) -> Unit,
     onPractice: () -> Unit,
+    premium: Boolean = false,
+    arrangements: List<SongArrangement> = emptyList(),
+    onCreateArrangement: () -> Unit = {},
+    onDeleteArrangement: (SongArrangement) -> Unit = {},
+    onChangeArrangement: (SongArrangement) -> Unit = {},
 ) {
+    val mine = arrangements.forSong(song.id)
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var knownCount by remember { mutableStateOf(mine.size) }
+    // Ulikan baru langsung dipilih; kalau yang dipilih dihapus, kembali ke versi asli.
+    LaunchedEffect(mine.size) {
+        if (mine.size > knownCount) selectedId = mine.first().id
+        knownCount = mine.size
+    }
+    val selected = mine.firstOrNull { it.id == selectedId }
+    var editing by remember { mutableStateOf<EditTarget?>(null) }
+    // Ganti versi atau hapus ulikan: sheet edit yang terbuka tidak berlaku lagi
+    LaunchedEffect(selected?.id) { editing = null }
     val barre = song.chords.filter { LocalRepositories.current.chords.chord(it).isBarre }.distinct()
 
+    Box {
     Page(bottom = { AppButton("Mulai latihan", onPractice, icon = AppIcons.Play) }) {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SquareButton(AppIcons.Back, "Kembali", onBack)
             Spacer(Modifier.weight(1f))
-            Pill(
-                "Plus",
-                color = AppColors.Yellow,
-                icon = AppIcons.Crown,
-                contentColor = AppColors.OnAccent,
-            )
+            if (song.premium) {
+                Pill(
+                    "Plus",
+                    color = AppColors.Yellow,
+                    icon = AppIcons.Crown,
+                    contentColor = AppColors.OnAccent,
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(song.title, style = textStyle(40, FontWeight.ExtraBold, lineHeight = 48))
         Spacer(Modifier.height(8.dp))
         BodyText(song.artist)
         Spacer(Modifier.height(10.dp))
-        Pill("Chord original", color = AppColors.PurpleSoft)
+        Pill(
+            if (song.hasSheet) listOfNotNull(song.key?.let { "Kunci $it" }, song.tempo?.let { "$it BPM" })
+                .joinToString(" · ").ifEmpty { "Lirik & chord" }
+            else "Chord original",
+            color = AppColors.PurpleSoft,
+        )
         Spacer(Modifier.height(18.dp))
         InfoGrid(
             listOf(
@@ -74,8 +112,70 @@ fun SongDetailScreen(
                 InfoItem(AppIcons.Library, "Tablatur", if (song.tablature != null) "Ada" else "Belum ada", AppColors.Blue),
             ),
         )
+        if (song.hasSheet) {
+            Spacer(Modifier.height(22.dp))
+            SectionTitle("Lirik & chord")
+            if (mine.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VersionChip("Asli", selected == null) { selectedId = null }
+                    mine.forEach { VersionChip(it.name, it.id == selected?.id) { selectedId = it.id } }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            if (selected != null) {
+                Text(
+                    "Ketuk kata untuk menambah chord, atau ketuk chord untuk menggantinya.",
+                    style = textStyle(13, FontWeight.Bold, AppColors.Purple, lineHeight = 18),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            ChordSheet(
+                sections = selected?.sections ?: song.sections,
+                onChord = onChord,
+                onEdit = selected?.let {
+                    { section, line, cell ->
+                        val word = it.sections.getOrNull(section)?.lines?.getOrNull(line)
+                            ?.lyrics?.drop(cell.offset)?.takeWhile { c -> !c.isWhitespace() }.orEmpty()
+                        editing = EditTarget(section, line, cell.offset, cell.chord, word)
+                    }
+                },
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                if (selected != null) "Ulikanmu, tersimpan di akunmu. Lagu aslinya tidak berubah."
+                else song.credit.orEmpty(),
+                style = textStyle(12, color = AppColors.Muted, lineHeight = 18),
+            )
+            Spacer(Modifier.height(16.dp))
+            if (selected == null) {
+                AppButton(
+                    "Ulik versi saya",
+                    onCreateArrangement,
+                    kind = ButtonKind.Secondary,
+                    icon = if (canEditArrangements(premium)) AppIcons.Note else AppIcons.Crown,
+                )
+                if (!canEditArrangements(premium)) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Menyimpan ulikanmu sendiri tersedia di ChordIn Plus.",
+                        style = textStyle(12, color = AppColors.Muted),
+                    )
+                }
+            } else {
+                var confirm by remember(selected.id) { mutableStateOf(false) }
+                if (!confirm) {
+                    AppButton("Hapus ulikan ini", { confirm = true }, kind = ButtonKind.Secondary)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AppButton("Batal", { confirm = false }, Modifier.weight(1f), kind = ButtonKind.Secondary)
+                        AppButton("Ya, hapus", { onDeleteArrangement(selected) }, Modifier.weight(1f), kind = ButtonKind.Danger)
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Chord di lagu ini")
+        SectionTitle(if (song.hasSheet) "Urutan chord latihan" else "Chord di lagu ini")
         Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             song.chords.chunked(6).forEach { row ->
@@ -132,4 +232,52 @@ fun SongDetailScreen(
             }
         }
     }
+    editing?.let { target ->
+        if (selected != null) {
+            ChordEditSheet(
+                word = target.word,
+                current = target.chord,
+                onPick = { chord ->
+                    onChangeArrangement(
+                        selected.copy(
+                            sections = selected.sections.updateLine(target.section, target.line) {
+                                it.withChordAt(target.offset, chord)
+                            },
+                        ),
+                    )
+                    editing = null
+                },
+                onRemove = {
+                    onChangeArrangement(
+                        selected.copy(
+                            sections = selected.sections.updateLine(target.section, target.line) {
+                                it.withoutChordAt(target.offset)
+                            },
+                        ),
+                    )
+                    editing = null
+                },
+                onDismiss = { editing = null },
+            )
+        }
+    }
+    }
 }
+
+
+@Composable
+private fun VersionChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.sticker(
+            RoundedCornerShape(50),
+            if (selected) AppColors.PurpleSoft else AppColors.Surface,
+            borderColor = if (selected) AppColors.Purple else AppColors.Ink,
+            onClick = onClick,
+        ).padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(label, style = textStyle(14, FontWeight.Bold), maxLines = 1)
+    }
+}
+
+/** Posisi di lirik yang sedang diedit. */
+private data class EditTarget(val section: Int, val line: Int, val offset: Int, val chord: String?, val word: String)

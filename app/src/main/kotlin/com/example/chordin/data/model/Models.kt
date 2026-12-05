@@ -53,7 +53,15 @@ data class Song(
     val chordCount: Int = chords.size,
     val capo: Int? = null,
     val tablature: String? = null,
-)
+    /** Lirik berchord. Kosong untuk lagu yang hanya punya urutan [chords]. */
+    val sections: List<SongSection> = emptyList(),
+    val key: String? = null,
+    val tempo: Int? = null,
+    /** Sumber dan status hak cipta, misalnya "Domain publik". Ditampilkan ke pengguna. */
+    val credit: String? = null,
+) {
+    val hasSheet: Boolean get() = sections.isNotEmpty()
+}
 
 /** True kalau lagu ini premium dan pengguna belum berlangganan. */
 fun Song.isLocked(userPremium: Boolean): Boolean = premium && !userPremium

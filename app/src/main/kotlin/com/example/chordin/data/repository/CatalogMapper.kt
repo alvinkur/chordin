@@ -1,11 +1,15 @@
 package com.example.chordin.data.repository
 
+import com.example.chordin.data.model.Arrangement
 import com.example.chordin.data.model.Barre
 import com.example.chordin.data.model.Chord
 import com.example.chordin.data.model.Dot
+import com.example.chordin.data.model.ChordMark
 import com.example.chordin.data.model.Finger
 import com.example.chordin.data.model.Level
 import com.example.chordin.data.model.Song
+import com.example.chordin.data.model.SongLine
+import com.example.chordin.data.model.SongSection
 
 /**
  * Konversi chord/lagu dari dan ke dokumen Firestore.
@@ -69,6 +73,10 @@ object CatalogMapper {
         put("premium", song.premium)
         song.capo?.let { put("capo", it) }
         song.tablature?.let { put("tablature", it) }
+        if (song.hasSheet) put("sections", sectionsToList(song.sections))
+        song.key?.let { put("key", it) }
+        song.tempo?.let { put("tempo", it) }
+        song.credit?.let { put("credit", it) }
     }
 
     fun songFromMap(id: String, data: Map<String, Any?>): Song? = runCatching {
@@ -83,8 +91,68 @@ object CatalogMapper {
             premium = data["premium"] as? Boolean ?: false,
             capo = (data["capo"] as? Number)?.toInt(),
             tablature = data["tablature"] as? String,
+            sections = sectionsFromList(data["sections"]),
+            key = data["key"] as? String,
+            tempo = (data["tempo"] as? Number)?.toInt(),
+            credit = data["credit"] as? String,
         )
     }.getOrNull()
+
+    fun arrangementToMap(arrangement: Arrangement): Map<String, Any?> = buildMap {
+        put("songId", arrangement.songId)
+        put("name", arrangement.name)
+        put("sections", sectionsToList(arrangement.sections))
+        arrangement.capo?.let { put("capo", it) }
+        put("updatedAt", arrangement.updatedAt)
+    }
+
+    fun arrangementFromMap(id: String, data: Map<String, Any?>): Arrangement? = runCatching {
+        require(id.isNotBlank())
+        val sections = sectionsFromList(data["sections"])
+        require(sections.isNotEmpty())
+        Arrangement(
+            id = id,
+            songId = (data["songId"] as String).also { require(it.isNotBlank()) },
+            name = (data["name"] as String).also { require(it.isNotBlank()) },
+            sections = sections,
+            capo = (data["capo"] as? Number)?.toInt(),
+            updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: 0L,
+        )
+    }.getOrNull()
+
+    private fun sectionsToList(sections: List<SongSection>): List<Map<String, Any?>> = sections.map { section ->
+        mapOf(
+            "name" to section.name,
+            "lines" to section.lines.map { line ->
+                mapOf(
+                    "lyrics" to line.lyrics,
+                    "marks" to line.marks.map { mapOf("chord" to it.chord, "at" to it.offset) },
+                )
+            },
+        )
+    }
+
+    /** Lemparkan exception kalau ada bagian yang salah format; pemanggil membuang seluruh dokumen. */
+    private fun sectionsFromList(raw: Any?): List<SongSection> =
+        (raw as? List<*> ?: emptyList<Any?>()).map { rawSection ->
+            val section = rawSection as Map<*, *>
+            SongSection(
+                name = section["name"] as String,
+                lines = (section["lines"] as List<*>).map { rawLine ->
+                    val line = rawLine as Map<*, *>
+                    val lyrics = line["lyrics"] as String
+                    SongLine(
+                        lyrics = lyrics,
+                        marks = (line["marks"] as? List<*> ?: emptyList<Any?>()).map { rawMark ->
+                            val mark = rawMark as Map<*, *>
+                            ChordMark(chord = mark["chord"] as String, offset = mark.int("at")).also {
+                                require(it.chord.isNotBlank() && it.offset in 0..lyrics.length)
+                            }
+                        },
+                    )
+                },
+            )
+        }
 
     private fun Map<*, *>.int(key: String): Int = (this[key] as Number).toInt()
 
