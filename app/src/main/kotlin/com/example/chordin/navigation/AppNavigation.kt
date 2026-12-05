@@ -1,0 +1,275 @@
+package com.example.chordin.navigation
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.chordin.core.theme.AppTheme
+import com.example.chordin.core.ui.StatusBarIcons
+import com.example.chordin.core.ui.Tab
+import com.example.chordin.data.AppState
+import com.example.chordin.data.model.Chord
+import com.example.chordin.data.model.Practice
+import com.example.chordin.data.model.PracticeHistory
+import com.example.chordin.data.model.RecentPractice
+import com.example.chordin.data.model.Song
+import com.example.chordin.data.model.ThemeMode
+import com.example.chordin.data.model.isLocked
+import com.example.chordin.data.repository.AuthRepository
+import com.example.chordin.data.repository.LocalRepositories
+import com.example.chordin.data.repository.PracticeHistoryRepository
+import com.example.chordin.data.repository.PremiumRepository
+import com.example.chordin.data.repository.Repositories
+import com.example.chordin.data.repository.ThemeRepository
+import com.example.chordin.data.sample.DemoConfig
+import com.example.chordin.feature.auth.AuthScreen
+import com.example.chordin.feature.home.HomeScreen
+import com.example.chordin.feature.learn.LearnScreen
+import com.example.chordin.feature.learn.SongFinishedScreen
+import com.example.chordin.feature.learn.TrackerErrorScreen
+import com.example.chordin.feature.learn.calibration.CalibrationScreen
+import com.example.chordin.feature.learn.camera.CameraPermissionScreen
+import com.example.chordin.feature.learn.camera.CameraScreen
+import com.example.chordin.feature.learn.camera.hasCameraPermission
+import com.example.chordin.feature.library.ChordDetailScreen
+import com.example.chordin.feature.library.LibraryScreen
+import com.example.chordin.feature.plus.SubscribePaymentScreen
+import com.example.chordin.feature.plus.SubscribeScreen
+import com.example.chordin.feature.plus.SubscribeSuccessScreen
+import com.example.chordin.feature.profile.ProfileScreen
+import com.example.chordin.feature.song.SongDetailScreen
+import com.example.chordin.feature.splash.SplashScreen
+import kotlinx.coroutines.launch
+
+@Composable
+fun AppNavigation(repositories: Repositories = Repositories()) {
+    val state = rememberSaveable(saver = AppState.Saver) { AppState() }
+    val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator(listOf(Route.Splash)) }
+    val holder = rememberSaveableStateHolder()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun loadPremium(email: String) {
+        scope.launch {
+            val premium = PremiumRepository.read(context, email)
+            // Abaikan hasil kalau pengguna sudah berganti/keluar saat data dibaca
+            if (state.email == email) state.premium = premium
+        }
+    }
+
+    // Riwayat latihan dimuat tiap akun berganti (juga setelah proses dipulihkan)
+    LaunchedEffect(state.email) {
+        if (state.email.isNotBlank()) state.recents = PracticeHistoryRepository.read(context, state.email)
+    }
+
+    fun recordPractice(entry: RecentPractice) {
+        val email = state.email
+        state.recents = PracticeHistory.merge(state.recents, entry)
+        val snapshot = state.recents
+        scope.launch { PracticeHistoryRepository.save(context, email, snapshot) }
+    }
+
+    // Tema tersimpan dimuat sekali saat aplikasi dibuka
+    LaunchedEffect(Unit) { state.themeMode = ThemeRepository.read(context) }
+
+    fun startPractice(practice: Practice) {
+        val next = when {
+            !DemoConfig.HAND_TRACKER_AVAILABLE -> Route.TrackerError
+            context.hasCameraPermission() -> Route.Calibration(practice)
+            else -> Route.CameraPermission(practice)
+        }
+        navigator.push(next)
+    }
+
+    fun openSong(song: Song) {
+        when {
+            song.isLocked(state.premium) -> navigator.push(Route.Subscribe(song.id))
+            song.premium -> navigator.push(Route.SongDetail(song.id))
+            else -> startPractice(Practice(songId = song.id))
+        }
+    }
+
+    val darkTheme = when (state.themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+
+    CompositionLocalProvider(LocalRepositories provides repositories) {
+    AppTheme(darkTheme = darkTheme) {
+    val route = navigator.current
+    BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
+    StatusBarIcons(
+        // Latar ungu/kamera selalu butuh ikon terang
+        light = darkTheme || route == Route.Splash ||
+            route is Route.Calibration || route is Route.Camera,
+    )
+
+    // Buang state halaman yang sudah ditutup
+    val keys = navigator.keys
+    var previousKeys by remember { mutableStateOf(keys) }
+    LaunchedEffect(keys) {
+        (previousKeys - keys.toSet()).forEach { holder.removeState(it) }
+        previousKeys = keys
+    }
+
+    holder.SaveableStateProvider(keys.last()) {
+        when (route) {
+            Route.Splash -> SplashScreen(
+                onReady = {
+                    val account = AuthRepository.currentAccount()
+                    if (account == null) {
+                        state.logout()
+                        navigator.reset(Route.Auth)
+                    } else {
+                        state.signIn(account)
+                        loadPremium(account.email)
+                        navigator.reset(Route.Home)
+                    }
+                },
+            )
+
+            Route.Auth -> AuthScreen(
+                onSuccess = {
+                    state.signIn(it)
+                    loadPremium(it.email)
+                    navigator.reset(Route.Home)
+                },
+            )
+
+            Route.Home -> HomeScreen(
+                state = state,
+                onTab = navigator::openTab,
+                onChord = { navigator.push(Route.ChordDetail(it)) },
+                onSong = { openSong(it) },
+                onContinue = { startPractice(PracticeHistory.toPractice(it)) },
+            )
+
+            Route.Library -> LibraryScreen(
+                premium = state.premium,
+                onTab = navigator::openTab,
+                onChord = { navigator.push(Route.ChordDetail(it)) },
+            )
+
+            is Route.ChordDetail -> ChordDetailScreen(
+                chord = repositories.chords.chord(route.name),
+                onBack = navigator::pop,
+                onPractice = { startPractice(Practice(chordName = route.name)) },
+            )
+
+            is Route.SongDetail -> SongDetailScreen(
+                song = repositories.songs.song(route.id),
+                onBack = navigator::pop,
+                onChord = { navigator.push(Route.ChordDetail(it)) },
+                onPractice = { startPractice(Practice(songId = route.id)) },
+            )
+
+            is Route.Subscribe -> if (state.premium) {
+                // Rute Subscribe untuk user Premium langsung ke Home
+                LaunchedEffect(Unit) { navigator.reset(Route.Home) }
+            } else {
+                SubscribeScreen(
+                    onTab = navigator::openTab,
+                    onBack = navigator::pop,
+                    onCheckout = { navigator.push(Route.SubscribePayment(route.songId)) },
+                )
+            }
+
+            is Route.SubscribePayment -> if (state.premium) {
+                LaunchedEffect(Unit) { navigator.reset(Route.Home) }
+            } else {
+                SubscribePaymentScreen(
+                    onBack = navigator::pop,
+                    onPaid = {
+                        // Ganti rute dulu supaya pengalihan Premium di atas tidak terpicu
+                        navigator.replace(Route.SubscribeSuccess(route.songId))
+                        state.premium = true
+                        scope.launch { PremiumRepository.save(context, state.email, true) }
+                    },
+                )
+            }
+
+            is Route.SubscribeSuccess -> {
+                // Berlangganan dari tab Plus mengarah ke lagu Premium pertama (sesuai desain)
+                val song = repositories.songs.song(route.songId ?: "sial")
+                SubscribeSuccessScreen(
+                    songTitle = song.title,
+                    onContinue = { navigator.reset(Route.Home, Route.SongDetail(song.id)) },
+                )
+            }
+
+            Route.Profile -> ProfileScreen(
+                state = state,
+                onTab = navigator::openTab,
+                onThemeChange = { mode ->
+                    state.themeMode = mode
+                    scope.launch { ThemeRepository.save(context, mode) }
+                },
+                onLogout = {
+                    AuthRepository.logout()
+                    state.logout()
+                    navigator.reset(Route.Auth)
+                },
+            )
+
+            is Route.Learn -> LearnScreen(
+                premium = state.premium,
+                recents = state.recents,
+                initialSheet = route.sheet,
+                onTab = navigator::openTab,
+                onPractice = { startPractice(it) },
+                onResume = { startPractice(PracticeHistory.toPractice(it)) },
+                onPremiumSong = { navigator.push(Route.Subscribe(it.id)) },
+            )
+
+            is Route.CameraPermission -> CameraPermissionScreen(
+                onBack = navigator::pop,
+                onGranted = { navigator.replace(Route.Calibration(route.practice)) },
+            )
+
+            is Route.Calibration -> CalibrationScreen(
+                onClose = navigator::pop,
+                onCameraError = { navigator.replace(Route.TrackerError) },
+                onStart = { quad ->
+                    navigator.replace(Route.Camera(route.practice.copy(calibration = quad)))
+                },
+            )
+
+            is Route.Camera -> CameraScreen(
+                practice = route.practice,
+                onClose = navigator::pop,
+                onRecalibrate = { navigator.replace(Route.Calibration(it)) },
+                onOtherChord = { navigator.reset(Route.Home, Route.Learn(PickSheet.Chord)) },
+                onSongFinished = { id, results -> navigator.replace(Route.SongFinished(id, results)) },
+                onTrackerError = { navigator.replace(Route.TrackerError) },
+                onProgress = ::recordPractice,
+            )
+
+            is Route.SongFinished -> SongFinishedScreen(
+                song = repositories.songs.song(route.songId),
+                results = route.results,
+                onRepeat = {
+                    navigator.replace(Route.Calibration(Practice(songId = route.songId)))
+                },
+                onHome = { navigator.reset(Route.Home) },
+            )
+
+            Route.TrackerError -> TrackerErrorScreen(
+                onBack = navigator::pop,
+                onLibrary = { navigator.openTab(Tab.Library) },
+                onHome = { navigator.reset(Route.Home) },
+            )
+        }
+    }
+    }
+    }
+}
