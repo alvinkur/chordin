@@ -40,40 +40,13 @@ import com.example.chordin.core.theme.AppIcons
 import com.example.chordin.core.theme.sticker
 import com.example.chordin.core.theme.textStyle
 import com.example.chordin.core.ui.AppButton
+import com.example.chordin.core.ui.BottomSheet
 import com.example.chordin.core.ui.SquareTile
 import com.example.chordin.core.ui.chordNameSize
 import com.example.chordin.data.model.Chord
 import com.example.chordin.data.model.Song
 import com.example.chordin.data.model.isLocked
 import com.example.chordin.data.repository.LocalRepositories
-
-@Composable
-private fun BottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val maxSheetHeight = maxHeight * 0.92f
-        Box(
-            Modifier.fillMaxSize().background(AppColors.Night.copy(alpha = 0.6f))
-                .pointerInput(Unit) { detectTapGestures { onDismiss() } },
-        )
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                .sticker(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), AppColors.Surface)
-                // Ketukan di dalam sheet tidak boleh menutupnya
-                .pointerInput(Unit) { detectTapGestures { } }
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 13.dp, bottom = 30.dp),
-        ) {
-            Box(
-                Modifier.align(Alignment.CenterHorizontally).size(44.dp, 5.dp)
-                    .clip(CircleShape).background(AppColors.Line),
-            )
-            Spacer(Modifier.height(18.dp))
-            content()
-        }
-    }
-}
 
 @Composable
 fun ChordPickerSheet(onDismiss: () -> Unit, onStart: (String) -> Unit) {

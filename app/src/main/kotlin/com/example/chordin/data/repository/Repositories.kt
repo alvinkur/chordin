@@ -7,6 +7,7 @@ data class Repositories(
     val chords: ChordRepository = LocalChordRepository,
     val songs: SongRepository = LocalSongRepository,
     val catalog: CatalogSource = LocalCatalog,
+    val arrangements: ArrangementRepository = InMemoryArrangementRepository(),
 )
 
 val LocalRepositories = staticCompositionLocalOf { Repositories() }

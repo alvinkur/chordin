@@ -1,8 +1,11 @@
 package com.example.chordin.data.repository
 
+import com.example.chordin.data.model.Arrangement
 import com.example.chordin.data.sample.SampleData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogMapperTest {
@@ -57,5 +60,47 @@ class CatalogMapperTest {
         assertNull(CatalogMapper.songFromMap("komang", good + ("chords" to emptyList<String>())))
         assertNull(CatalogMapper.songFromMap("komang", good + ("title" to " ")))
         assertNull(CatalogMapper.songFromMap("komang", good - "artist"))
+    }
+
+    @Test
+    fun `lagu berlirik lolos bolak-balik lewat dokumen`() {
+        val song = SampleData.song("amazing-grace")
+        assertTrue(song.hasSheet)
+        assertEquals(song, CatalogMapper.songFromMap(song.id, CatalogMapper.songToMap(song, 0)))
+    }
+
+    @Test
+    fun `lagu lama tanpa lirik tetap terbaca`() {
+        val doc = CatalogMapper.songToMap(SampleData.song("komang"), 0)
+        assertFalse(doc.containsKey("sections"))
+        assertTrue(CatalogMapper.songFromMap("komang", doc)!!.sections.isEmpty())
+    }
+
+    @Test
+    fun `lagu dengan offset chord di luar lirik ditolak`() {
+        val doc = CatalogMapper.songToMap(SampleData.song("amazing-grace"), 0).toMutableMap()
+        val bad = listOf(
+            mapOf(
+                "name" to "Verse",
+                "lines" to listOf(
+                    mapOf("lyrics" to "abc", "marks" to listOf(mapOf("chord" to "G", "at" to 9))),
+                ),
+            ),
+        )
+        doc["sections"] = bad
+        assertNull(CatalogMapper.songFromMap("amazing-grace", doc))
+    }
+
+    @Test
+    fun `arrangement lolos bolak-balik dan dokumen rusak ditolak`() {
+        val arrangement = Arrangement(
+            id = "a1", songId = "amazing-grace", name = "Versi akustik",
+            sections = SampleData.song("amazing-grace").sections, capo = 2, updatedAt = 1234L,
+        )
+        val doc = CatalogMapper.arrangementToMap(arrangement)
+        assertEquals(arrangement, CatalogMapper.arrangementFromMap("a1", doc))
+        assertNull(CatalogMapper.arrangementFromMap("a1", doc + ("sections" to emptyList<Any>())))
+        assertNull(CatalogMapper.arrangementFromMap("a1", doc + ("name" to " ")))
+        assertNull(CatalogMapper.arrangementFromMap("a1", doc - "songId"))
     }
 }

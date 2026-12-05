@@ -80,6 +80,7 @@ fun SubscribeScreen(onTab: (Tab) -> Unit, onBack: () -> Unit, onCheckout: () -> 
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Benefit(AppIcons.Note, "Chord versi original", "Bukan versi gampangnya, tapi yang dimainkan di rekaman aslinya.")
+                    Benefit(AppIcons.Frets, "Ulik versi sendiri", "Simpan chord hasil ulikanmu di akun, lagu aslinya tetap utuh.")
                     Benefit(AppIcons.Grid, "Tablatur lagu", "Petikan intro dan melodi, ditulis per senar.")
                     Benefit(AppIcons.Star, "Request lagu", "Lagu favoritmu belum ada? Minta, kami tambahkan.")
                 }

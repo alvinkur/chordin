@@ -21,6 +21,31 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Ulikan milik pengguna: hanya pemilik yang boleh membaca dan menulis, dan bentuk dokumen divalidasi.
+    //
+    // CATATAN PREMIUM: aturan ini belum memeriksa status berlangganan. Status premium saat ini
+    // hanya bendera lokal di HP (pembayarannya demo), jadi server tidak punya data tepercaya untuk
+    // diperiksa. Setelah Google Play Billing + Cloud Function (Admin SDK) mengisi dokumen
+    // entitlements/{uid} yang TIDAK bisa ditulis klien, tambahkan ke syarat create/update:
+    //   && get(/databases/$(database)/documents/entitlements/$(request.auth.uid)).data.premium == true
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function validArrangement() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['songId', 'name', 'sections', 'capo', 'updatedAt'])
+        && d.keys().hasAll(['songId', 'name', 'sections', 'updatedAt'])
+        && d.songId is string && d.songId.size() > 0 && d.songId.size() <= 100
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.sections is list && d.sections.size() > 0 && d.sections.size() <= 40
+        && (!('capo' in d) || (d.capo is int && d.capo >= 0 && d.capo <= 12))
+        && d.updatedAt is int;
+    }
+    match /users/{uid}/arrangements/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validArrangement();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
