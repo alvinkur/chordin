@@ -205,6 +205,7 @@ fun CameraScreen(
                 onFrame = { bitmap, rotation -> tracker?.detect(bitmap, rotation) },
                 onError = { failed = true },
             ) {
+                FretGridOverlay(practice.calibration, Modifier.matchParentSize())
                 HandOverlay(
                     pose = pose,
                     correctFingers = evaluation?.correctFingers.orEmpty(),

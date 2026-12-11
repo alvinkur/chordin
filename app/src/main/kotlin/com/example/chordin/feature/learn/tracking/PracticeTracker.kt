@@ -2,13 +2,13 @@ package com.example.chordin.feature.learn.tracking
 
 import com.example.chordin.data.model.Chord
 import com.example.chordin.data.model.FretboardQuad
-import com.example.chordin.feature.learn.tracking.engine.Calibration
 import com.example.chordin.feature.learn.tracking.engine.FingerStatus
 import com.example.chordin.feature.learn.tracking.engine.FretboardMapper
 import com.example.chordin.feature.learn.tracking.engine.HandFrame
 import com.example.chordin.feature.learn.tracking.engine.HoldDetector
 import com.example.chordin.feature.learn.tracking.engine.Point2
 import com.example.chordin.feature.learn.tracking.engine.TrackerEngine
+import com.example.chordin.feature.learn.tracking.engine.toCalibration
 import com.example.chordin.feature.learn.tracking.engine.toTarget
 
 /**
@@ -60,12 +60,3 @@ class PracticeTracker(private val chord: Chord, calibration: FretboardQuad?) {
         return Output(evaluation, perfect)
     }
 }
-
-private fun FretboardQuad.toCalibration() = Calibration(
-    nutString6 = corners[0].toPoint(),
-    nutString1 = corners[1].toPoint(),
-    fret5String6 = corners[2].toPoint(),
-    fret5String1 = corners[3].toPoint(),
-)
-
-private fun com.example.chordin.data.model.NormPoint.toPoint() = Point2(x, y)
