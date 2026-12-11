@@ -7,6 +7,10 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.camera.core.ImageProxy
 import androidx.core.graphics.createBitmap
+import android.util.Log
+import com.example.chordin.feature.learn.tracking.engine.RateCounter
+import com.example.chordin.feature.learn.tracking.engine.ResultStallDetector
+import com.example.chordin.feature.learn.tracking.engine.TrackerConfig
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
@@ -23,6 +27,9 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * Hasil dikirim di main thread supaya aman langsung dipakai state Compose.
  * Model dibaca dari `assets/hand_landmarker.task`.
+ *
+ * Mencoba delegate GPU lebih dulu. Kalau GPU tidak tersedia, atau berhenti menghasilkan
+ * hasil tanpa melapor error, otomatis pindah ke CPU.
  */
 class HandTracker(
     context: Context,
@@ -33,27 +40,23 @@ class HandTracker(
     private val closed = AtomicBoolean(false)
     private val lastTimestamp = AtomicLong(0L)
     private val detectLock = Any()
-    private val landmarker: HandLandmarker
+    private val appContext: Context = context.applicationContext
 
-    init {
-        val options = HandLandmarker.HandLandmarkerOptions.builder()
-            .setBaseOptions(
-                BaseOptions.builder()
-                    .setModelAssetPath(MODEL_ASSET)
-                    // CPU lebih stabil di semua perangkat untuk MVP.
-                    .setDelegate(Delegate.CPU)
-                    .build(),
-            )
-            .setRunningMode(RunningMode.LIVE_STREAM)
-            .setNumHands(1)
-            .setMinHandDetectionConfidence(0.5f)
-            .setMinHandPresenceConfidence(0.5f)
-            .setMinTrackingConfidence(0.5f)
-            .setResultListener { result, _ -> handleResult(result) }
-            .setErrorListener { error -> mainHandler.post { onError(error) } }
-            .build()
-        landmarker = HandLandmarker.createFromOptions(context.applicationContext, options)
-    }
+    // Delegate GPU bisa gagal saat inferensi tanpa memanggil errorListener; hasil berhenti datang.
+    private val gpuStall = ResultStallDetector(GPU_STALL_FRAMES)
+
+    @Volatile private var delegate: Delegate = Delegate.GPU
+    @Volatile private var landmarker: HandLandmarker = createInitialLandmarker()
+
+    // Hanya disentuh di thread hasil MediaPipe.
+    private val analysisRate = RateCounter(windowMs = 2_000)
+
+    /** Hasil analisis MediaPipe per detik (target PRD minimal 15), null sebelum ada data. */
+    @Volatile var analysisFps: Float? = null
+        private set
+
+    /** Delegate yang sedang dipakai, untuk diagnosis. */
+    val activeDelegate: String get() = delegate.name
 
     /** Kirim frame kamera yang sudah dirotasi sesuai `rotationDegrees`. */
     fun detect(bitmap: Bitmap, rotationDegrees: Int) {
@@ -69,6 +72,7 @@ class HandTracker(
                     options,
                     nextTimestamp(),
                 )
+                if (delegate == Delegate.GPU && gpuStall.onSubmitted()) fallBackToCpu()
             } catch (error: Throwable) {
                 mainHandler.post { onError(error) }
             }
@@ -77,11 +81,58 @@ class HandTracker(
 
     override fun close() {
         synchronized(detectLock) {
-            if (closed.compareAndSet(false, true)) landmarker.close()
+            if (closed.compareAndSet(false, true)) landmarker.closeQuietly()
         }
     }
 
+    /** Graph yang sudah gagal melempar ulang error-nya saat ditutup; itu tidak boleh mematikan aplikasi. */
+    private fun HandLandmarker.closeQuietly() {
+        try {
+            close()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Ignoring error while closing HandLandmarker: ${e.message}")
+        }
+    }
+
+    private fun createInitialLandmarker(): HandLandmarker =
+        try {
+            HandLandmarker.createFromOptions(appContext, options(Delegate.GPU))
+        } catch (e: Exception) {
+            Log.w(TAG, "GPU delegate unavailable, falling back to CPU: ${e.message}")
+            delegate = Delegate.CPU
+            HandLandmarker.createFromOptions(appContext, options(Delegate.CPU))
+        }
+
+    /** Dipanggil di bawah [detectLock], jadi tidak berbarengan dengan detectAsync. */
+    private fun fallBackToCpu() {
+        Log.w(TAG, "No results after $GPU_STALL_FRAMES GPU frames, falling back to CPU")
+        landmarker.closeQuietly()
+        delegate = Delegate.CPU
+        landmarker = HandLandmarker.createFromOptions(appContext, options(Delegate.CPU))
+        gpuStall.reset()
+    }
+
+    private fun options(delegate: Delegate): HandLandmarker.HandLandmarkerOptions =
+        HandLandmarker.HandLandmarkerOptions.builder()
+            .setBaseOptions(
+                BaseOptions.builder()
+                    .setModelAssetPath(MODEL_ASSET)
+                    .setDelegate(delegate)
+                    .build(),
+            )
+            .setRunningMode(RunningMode.LIVE_STREAM)
+            .setNumHands(1)
+            .setMinHandDetectionConfidence(TrackerConfig.MIN_HAND_CONFIDENCE)
+            .setMinHandPresenceConfidence(0.5f)
+            .setMinTrackingConfidence(0.5f)
+            .setResultListener { result, _ -> handleResult(result) }
+            .setErrorListener { error -> mainHandler.post { onError(error) } }
+            .build()
+
     private fun handleResult(result: HandLandmarkerResult) {
+        gpuStall.onResult()
+        analysisRate.onEvent(SystemClock.uptimeMillis())
+        analysisFps = analysisRate.rate
         if (closed.get()) return
         val points = result.landmarks().firstOrNull()
         val pose = points?.map { HandPoint(it.x(), it.y(), it.z()) }?.let {
@@ -98,6 +149,10 @@ class HandTracker(
 
     companion object {
         const val MODEL_ASSET = "hand_landmarker.task"
+        private const val TAG = "HandTracker"
+
+        /** Sekitar 1-2 detik frame tanpa hasil; cukup longgar untuk pemanasan GPU. */
+        private const val GPU_STALL_FRAMES = 30
     }
 }
 
