@@ -84,4 +84,24 @@ class NavigatorTest {
         nav.pop()
         assertEquals(Route.Home, nav.current)
     }
+
+    @Test
+    fun `tab Plus untuk akun Free membuka halaman berlangganan`() {
+        val nav = Navigator(listOf(Route.Home))
+
+        nav.openTab(Tab.Plus, premium = false)
+
+        assertEquals(Route.Subscribe(), nav.current)
+    }
+
+    @Test
+    fun `tab Plus untuk akun premium membuka halaman status Plus`() {
+        val nav = Navigator(listOf(Route.Home))
+
+        nav.openTab(Tab.Plus, premium = true)
+
+        assertEquals(Route.PremiumStatus, nav.current)
+        nav.pop()
+        assertEquals(Route.Home, nav.current)
+    }
 }

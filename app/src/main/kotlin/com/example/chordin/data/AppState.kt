@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import com.example.chordin.data.model.Arrangement
 import com.example.chordin.data.model.RecentPractice
+import com.example.chordin.data.model.PremiumSubscription
 import com.example.chordin.data.model.ThemeMode
 import com.example.chordin.data.repository.Account
 import com.example.chordin.data.repository.AuthRepository
@@ -32,6 +33,9 @@ class AppState(
     /** Ulikan akun ini; dimuat dari repository setelah masuk, tidak ikut disimpan Saver. */
     var arrangements by mutableStateOf<List<Arrangement>>(emptyList())
 
+    /** Detail langganan Plus (paket, tanggal beli, berakhir); dimuat setelah masuk, tidak ikut disimpan Saver. */
+    var subscription by mutableStateOf<PremiumSubscription?>(null)
+
     val firstName: String get() = name.trim().substringBefore(' ')
     val initials: String
         get() = name.split(' ').filter { it.isNotBlank() }.take(2)
@@ -46,6 +50,7 @@ class AppState(
         name = ""
         email = ""
         premium = DemoConfig.START_AS_PREMIUM
+        subscription = null
         homeLoaded = false
         recents = emptyList()
         arrangements = emptyList()

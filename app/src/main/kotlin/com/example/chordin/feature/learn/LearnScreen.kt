@@ -73,7 +73,6 @@ fun LearnScreen(
 
     TabScaffold(
         selected = Tab.Learn,
-        premium = premium,
         onSelect = onTab,
         overlay = {
             when (sheet) {

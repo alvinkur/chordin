@@ -83,7 +83,7 @@ fun HomeScreen(
     }
     val loading = !state.homeLoaded && catalog.state == CatalogState.Loading
 
-    TabScaffold(Tab.Home, state.premium, onTab) {
+    TabScaffold(Tab.Home, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Column(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())

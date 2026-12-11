@@ -47,19 +47,21 @@ import com.example.chordin.core.ui.Tab
 import com.example.chordin.core.ui.TabScaffold
 import com.example.chordin.data.AppState
 import com.example.chordin.data.model.ThemeMode
+import com.example.chordin.data.model.formatDateId
 
 @Composable
 fun ProfileScreen(
     state: AppState,
     onTab: (Tab) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
+    onManageSubscription: () -> Unit,
     onLogout: () -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     var changePassword by rememberSaveable { mutableStateOf(false) }
     var license by rememberSaveable { mutableStateOf(false) }
 
-    TabScaffold(Tab.Profile, state.premium, onTab) {
+    TabScaffold(Tab.Profile, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Column(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -107,6 +109,26 @@ fun ProfileScreen(
                         )
                     }
                     Icon(AppIcons.Chevron, null, Modifier.size(24.dp), tint = AppColors.White)
+                }
+            } else {
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    Modifier.fillMaxWidth()
+                        .sticker(RoundedCornerShape(24.dp), AppColors.Yellow, onClick = onManageSubscription)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(AppIcons.Crown, null, Modifier.size(26.dp), tint = AppColors.Orange)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("ChordIn Plus", style = textStyle(15, FontWeight.Bold, AppColors.OnAccent, 18))
+                        Text(
+                            state.subscription?.let { "Berlaku hingga ${formatDateId(it.expiresAt)}" }
+                                ?: "Lihat benefit dan perpanjang",
+                            style = textStyle(13, color = AppColors.OnAccent.copy(alpha = 0.75f), lineHeight = 17),
+                        )
+                    }
+                    Icon(AppIcons.Chevron, null, Modifier.size(24.dp), tint = AppColors.OnAccent)
                 }
             }
             Spacer(Modifier.height(18.dp))

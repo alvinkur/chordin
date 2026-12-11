@@ -22,6 +22,8 @@ import com.example.chordin.data.AppState
 import com.example.chordin.data.model.Chord
 import com.example.chordin.data.model.MAX_ARRANGEMENTS_PER_SONG
 import com.example.chordin.data.model.Practice
+import com.example.chordin.data.model.PremiumSubscription
+import com.example.chordin.data.model.formatDateId
 import com.example.chordin.data.model.PracticeHistory
 import com.example.chordin.data.model.RecentPractice
 import com.example.chordin.data.model.Song
@@ -49,6 +51,7 @@ import com.example.chordin.feature.learn.camera.CameraScreen
 import com.example.chordin.feature.learn.camera.hasCameraPermission
 import com.example.chordin.feature.library.ChordDetailScreen
 import com.example.chordin.feature.library.LibraryScreen
+import com.example.chordin.feature.plus.PremiumStatusScreen
 import com.example.chordin.feature.plus.SubscribePaymentScreen
 import com.example.chordin.feature.plus.SubscribeScreen
 import com.example.chordin.feature.plus.SubscribeSuccessScreen
@@ -66,11 +69,18 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val openTab: (Tab) -> Unit = { navigator.openTab(it, state.premium) }
+
     fun loadPremium(email: String) {
         scope.launch {
-            val premium = PremiumRepository.read(context, email)
+            val stored = PremiumRepository.read(context, email)
+            val subscription = PremiumRepository.readSubscription(context, email)
             // Abaikan hasil kalau pengguna sudah berganti/keluar saat data dibaca
-            if (state.email == email) state.premium = premium
+            if (state.email == email) {
+                state.subscription = subscription
+                // Langganan yang masa aktifnya habis tidak lagi premium; akun lama tanpa tanggal tetap premium
+                state.premium = stored && (subscription?.isActive(System.currentTimeMillis()) ?: true)
+            }
         }
     }
 
@@ -209,15 +219,14 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
 
             Route.Home -> HomeScreen(
                 state = state,
-                onTab = navigator::openTab,
+                onTab = openTab,
                 onChord = { navigator.push(Route.ChordDetail(it)) },
                 onSong = { openSong(it) },
                 onContinue = { startPractice(PracticeHistory.toPractice(it)) },
             )
 
             Route.Library -> LibraryScreen(
-                premium = state.premium,
-                onTab = navigator::openTab,
+                onTab = openTab,
                 onChord = { navigator.push(Route.ChordDetail(it)) },
             )
 
@@ -254,23 +263,37 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 LaunchedEffect(Unit) { navigator.reset(Route.Home) }
             } else {
                 SubscribeScreen(
-                    onTab = navigator::openTab,
+                    onTab = openTab,
                     onBack = navigator::pop,
                     onCheckout = { plan -> navigator.push(Route.SubscribePayment(route.songId, plan)) },
                 )
             }
 
-            is Route.SubscribePayment -> if (state.premium) {
+            is Route.SubscribePayment -> if (state.premium && !route.renew) {
                 LaunchedEffect(Unit) { navigator.reset(Route.Home) }
             } else {
                 SubscribePaymentScreen(
                     plan = route.plan,
                     onBack = navigator::pop,
+                    renew = route.renew,
                     onPaid = {
-                        // Ganti rute dulu supaya pengalihan Premium di atas tidak terpicu
-                        navigator.replace(Route.SubscribeSuccess(route.songId))
+                        val now = System.currentTimeMillis()
+                        val subscription = state.subscription?.renewed(route.plan, now)
+                            ?: PremiumSubscription.start(route.plan, now)
+                        if (route.renew) {
+                            navigator.pop()
+                            Toast.makeText(
+                                context,
+                                "Langganan diperpanjang sampai ${formatDateId(subscription.expiresAt)}.",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        } else {
+                            // Ganti rute dulu supaya pengalihan Premium di atas tidak terpicu
+                            navigator.replace(Route.SubscribeSuccess(route.songId))
+                        }
+                        state.subscription = subscription
                         state.premium = true
-                        scope.launch { PremiumRepository.save(context, state.email, true) }
+                        scope.launch { PremiumRepository.saveSubscription(context, state.email, subscription) }
                     },
                 )
             }
@@ -287,9 +310,21 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 )
             }
 
+            Route.PremiumStatus -> if (!state.premium) {
+                LaunchedEffect(Unit) { navigator.replace(Route.Subscribe()) }
+            } else {
+                PremiumStatusScreen(
+                    subscription = state.subscription,
+                    onTab = openTab,
+                    onBack = navigator::pop,
+                    onRenew = { plan -> navigator.push(Route.SubscribePayment(plan = plan, renew = true)) },
+                )
+            }
+
             Route.Profile -> ProfileScreen(
                 state = state,
-                onTab = navigator::openTab,
+                onTab = openTab,
+                onManageSubscription = { navigator.push(Route.PremiumStatus) },
                 onThemeChange = { mode ->
                     state.themeMode = mode
                     scope.launch { ThemeRepository.save(context, mode) }
@@ -305,7 +340,7 @@ fun AppNavigation(repositories: Repositories = Repositories()) {
                 premium = state.premium,
                 recents = state.recents,
                 initialSheet = route.sheet,
-                onTab = navigator::openTab,
+                onTab = openTab,
                 onPractice = { startPractice(it) },
                 onResume = { startPractice(PracticeHistory.toPractice(it)) },
                 onPremiumSong = { navigator.push(Route.Subscribe(it.id)) },
