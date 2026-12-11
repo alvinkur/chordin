@@ -219,6 +219,16 @@ fun SongDetailScreen(
                 }
             }
         }
+        if (!song.hasSheet) {
+            Spacer(Modifier.height(22.dp))
+            SectionTitle("Lirik & chord")
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Lirik lagu ini belum tersedia di ChordIn karena masih dilindungi hak cipta. " +
+                    "Urutan chord-nya ada di bawah dan bisa langsung dilatih dengan kamera.",
+                style = textStyle(14, color = AppColors.Muted, lineHeight = 20),
+            )
+        }
         Spacer(Modifier.height(22.dp))
         SectionTitle(if (song.hasSheet) "Urutan chord latihan" else "Chord di lagu ini")
         Spacer(Modifier.height(16.dp))
