@@ -2,6 +2,7 @@ package com.example.chordin.feature.learn.tracking
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,7 +15,6 @@ import com.example.chordin.feature.learn.tracking.engine.TrackerConfig
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
-import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
@@ -28,13 +28,15 @@ import java.util.concurrent.atomic.AtomicLong
  * Hasil dikirim di main thread supaya aman langsung dipakai state Compose.
  * Model dibaca dari `assets/hand_landmarker.task`.
  *
- * Mencoba delegate GPU lebih dulu. Kalau GPU tidak tersedia, atau berhenti menghasilkan
- * hasil tanpa melapor error, otomatis pindah ke CPU.
+ * Bawaan CPU. Dengan `useGpu = true`, GPU dicoba lebih dulu dan otomatis pindah ke CPU kalau
+ * GPU tidak tersedia atau berhenti menghasilkan hasil tanpa melapor error.
  */
 class HandTracker(
     context: Context,
     private val onPose: (HandPose?) -> Unit,
     private val onError: (Throwable) -> Unit,
+    /** GPU lebih cepat tapi belum stabil di semua perangkat; CPU jadi bawaan. */
+    useGpu: Boolean = false,
 ) : Closeable {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val closed = AtomicBoolean(false)
@@ -45,7 +47,7 @@ class HandTracker(
     // Delegate GPU bisa gagal saat inferensi tanpa memanggil errorListener; hasil berhenti datang.
     private val gpuStall = ResultStallDetector(GPU_STALL_FRAMES)
 
-    @Volatile private var delegate: Delegate = Delegate.GPU
+    @Volatile private var delegate: Delegate = if (useGpu) Delegate.GPU else Delegate.CPU
     @Volatile private var landmarker: HandLandmarker = createInitialLandmarker()
 
     // Hanya disentuh di thread hasil MediaPipe.
@@ -58,20 +60,19 @@ class HandTracker(
     /** Delegate yang sedang dipakai, untuk diagnosis. */
     val activeDelegate: String get() = delegate.name
 
-    /** Kirim frame kamera yang sudah dirotasi sesuai `rotationDegrees`. */
+    /**
+     * Kirim frame kamera. [rotationDegrees] adalah putaran searah jarum jam dari CameraX agar
+     * gambar tegak. Rotasi diterapkan ke bitmap di sini, bukan lewat ImageProcessingOptions
+     * MediaPipe (arahnya berlawanan jarum jam), supaya landmark berada di ruang gambar tegak
+     * yang sama dengan preview.
+     */
     fun detect(bitmap: Bitmap, rotationDegrees: Int) {
-        val options = ImageProcessingOptions.builder()
-            .setRotationDegrees(rotationDegrees)
-            .build()
         // Kunci yang sama dengan close() supaya landmarker tidak ditutup saat dipakai.
         synchronized(detectLock) {
             if (closed.get()) return
             try {
-                landmarker.detectAsync(
-                    BitmapImageBuilder(bitmap).build(),
-                    options,
-                    nextTimestamp(),
-                )
+                val upright = bitmap.rotatedClockwise(rotationDegrees)
+                landmarker.detectAsync(BitmapImageBuilder(upright).build(), nextTimestamp())
                 if (delegate == Delegate.GPU && gpuStall.onSubmitted()) fallBackToCpu()
             } catch (error: Throwable) {
                 mainHandler.post { onError(error) }
@@ -96,7 +97,7 @@ class HandTracker(
 
     private fun createInitialLandmarker(): HandLandmarker =
         try {
-            HandLandmarker.createFromOptions(appContext, options(Delegate.GPU))
+            HandLandmarker.createFromOptions(appContext, options(delegate))
         } catch (e: Exception) {
             Log.w(TAG, "GPU delegate unavailable, falling back to CPU: ${e.message}")
             delegate = Delegate.CPU
@@ -174,4 +175,11 @@ fun ImageProxy.toRgbaBitmap(): Bitmap? {
     } else {
         Bitmap.createBitmap(bitmap, 0, 0, width, height).also { bitmap.recycle() }
     }
+}
+
+/** Salinan bitmap yang diputar searah jarum jam; bitmap yang sama bila [degrees] kelipatan 360. */
+internal fun Bitmap.rotatedClockwise(degrees: Int): Bitmap {
+    if (degrees % 360 == 0) return this
+    val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
+    return Bitmap.createBitmap(this, 0, 0, width, height, matrix, false)
 }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +28,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +37,6 @@ import com.example.chordin.core.theme.AppColors
 import com.example.chordin.core.theme.AppIcons
 import com.example.chordin.core.theme.sticker
 import com.example.chordin.core.theme.textStyle
-import com.example.chordin.core.ui.SquareTile
 import com.example.chordin.core.ui.chordNameSize
 import com.example.chordin.data.model.Barre
 import com.example.chordin.data.model.Chord
@@ -195,29 +194,31 @@ fun CameraScreen(
             icon = if (song != null) AppIcons.Note else AppIcons.Grid,
             onClose = onClose,
         )
+        // Kamera memenuhi sisa layar; lencana chord dan petunjuk tangan melayang di atasnya.
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TargetBadge(chord.name, next, perfect)
-            Spacer(Modifier.height(14.dp))
             CameraPanel(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 analyze = true,
                 onFrame = { bitmap, rotation -> tracker?.detect(bitmap, rotation) },
                 onError = { failed = true },
             ) {
-                CameraPlaceholder(Modifier.matchParentSize())
                 HandOverlay(
                     pose = pose,
                     correctFingers = evaluation?.correctFingers.orEmpty(),
                     modifier = Modifier.matchParentSize(),
                 )
+                TargetBadge(
+                    chord.name, next, perfect,
+                    Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+                )
                 if (phase == DetectPhase.Searching) {
-                    HandHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+                    HandHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
         }
         FeedbackCard(
             chord = chord,
@@ -295,60 +296,60 @@ private fun KeepScreenOn() {
     }
 }
 
+/** Lencana chord kecil di atas kamera: nama chord target, atau "Perfect!" saat sudah pas. */
 @Composable
-private fun ColumnScope.TargetBadge(name: String, next: String?, perfect: Boolean) {
+private fun TargetBadge(name: String, next: String?, perfect: Boolean, modifier: Modifier = Modifier) {
     if (perfect) {
         Box(
-            Modifier.align(Alignment.CenterHorizontally)
-                .sticker(RoundedCornerShape(28.dp), AppColors.Green, shadow = 5.dp, borderColor = AppColors.Green)
-                .padding(horizontal = 30.dp, vertical = 18.dp),
+            modifier
+                .sticker(RoundedCornerShape(20.dp), AppColors.Green, shadow = 3.dp, borderColor = AppColors.Green)
+                .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
-            Text("Perfect!", style = textStyle(48, FontWeight.ExtraBold, AppColors.OnAccent, 54))
+            Text("Perfect!", style = textStyle(28, FontWeight.ExtraBold, AppColors.OnAccent, 32))
         }
     } else {
-        Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(108.dp).sticker(
-                    RoundedCornerShape(28.dp), AppColors.Yellow, shadow = 5.dp, borderColor = AppColors.Yellow,
+                Modifier.size(64.dp).sticker(
+                    RoundedCornerShape(18.dp), AppColors.Yellow, shadow = 3.dp, borderColor = AppColors.Yellow,
                 ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     name,
                     style = textStyle(
-                        if (name.length >= 5) 34 else chordNameSize(name, 52),
-                        FontWeight.ExtraBold, AppColors.OnAccent, 60,
+                        if (name.length >= 5) 22 else chordNameSize(name, 32),
+                        FontWeight.ExtraBold, AppColors.OnAccent, 36,
                     ),
                     maxLines = 1,
                 )
             }
             if (next != null) {
-                Spacer(Modifier.width(14.dp))
-                Row(
-                    Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(AppColors.White.copy(alpha = 0.18f))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Text("Berikutnya ", style = textStyle(13, color = AppColors.White))
-                    Text(next, style = textStyle(13, FontWeight.ExtraBold, AppColors.White))
+                Spacer(Modifier.width(8.dp))
+                Row(Modifier.glass(RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    Text("Berikutnya ", style = textStyle(12, color = AppColors.White))
+                    Text(next, style = textStyle(12, FontWeight.ExtraBold, AppColors.White))
                 }
             }
         }
     }
 }
 
+/** Petunjuk kecil bergaya kaca (transparan, tepi tipis) saat tangan belum terlihat. */
 @Composable
 private fun HandHint(modifier: Modifier = Modifier) {
     Row(
-        modifier.padding(horizontal = 40.dp)
-            .sticker(RoundedCornerShape(20.dp), AppColors.Surface, shadow = 3.dp, shadowColor = AppColors.Purple)
-            .padding(14.dp),
+        modifier.glass(RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SquareTile(size = 34.dp, color = AppColors.PurpleSoft) {
-            Icon(AppIcons.Camera, null, Modifier.size(18.dp), tint = AppColors.Purple)
-        }
-        Spacer(Modifier.width(10.dp))
-        Text("Arahkan tangan kirimu\nke kamera", style = textStyle(13, FontWeight.Bold, lineHeight = 17))
+        Icon(AppIcons.Camera, null, Modifier.size(15.dp), tint = AppColors.White)
+        Spacer(Modifier.width(7.dp))
+        Text("Arahkan tangan ke kamera", style = textStyle(12, FontWeight.Bold, AppColors.White), maxLines = 1)
     }
 }
+
+/** Efek kaca: latar putih tipis dengan tepi putih tipis, supaya kamera di belakangnya tetap terlihat. */
+private fun Modifier.glass(shape: Shape): Modifier =
+    clip(shape)
+        .background(AppColors.White.copy(alpha = 0.16f))
+        .border(1.dp, AppColors.White.copy(alpha = 0.30f), shape)
