@@ -51,13 +51,13 @@ import com.example.chordin.data.model.matches
 import com.example.chordin.data.repository.LocalRepositories
 
 @Composable
-fun LibraryScreen(premium: Boolean, onTab: (Tab) -> Unit, onChord: (String) -> Unit) {
+fun LibraryScreen(onTab: (Tab) -> Unit, onChord: (String) -> Unit) {
     var filter by rememberSaveable { mutableStateOf<Level?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val chords = LocalRepositories.current.chords.chords
         .filter { (filter == null || it.level == filter) && it.matches(query) }
 
-    TabScaffold(Tab.Library, premium, onTab) {
+    TabScaffold(Tab.Library, onTab) {
         val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding(),

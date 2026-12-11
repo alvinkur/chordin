@@ -54,7 +54,7 @@ private enum class PaymentMethod(val title: String, val badge: String, val detai
  * sebentar lalu mengaktifkan status Plus lokal.
  */
 @Composable
-fun SubscribePaymentScreen(plan: PlusPlan, onBack: () -> Unit, onPaid: () -> Unit) {
+fun SubscribePaymentScreen(plan: PlusPlan, onBack: () -> Unit, onPaid: () -> Unit, renew: Boolean = false) {
     val price = plan.price
     var method by rememberSaveable { mutableStateOf(PaymentMethod.Gopay) }
     var processing by rememberSaveable { mutableStateOf(false) }
@@ -109,7 +109,10 @@ fun SubscribePaymentScreen(plan: PlusPlan, onBack: () -> Unit, onPaid: () -> Uni
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("ChordIn Plus", style = textStyle(17, FontWeight.Bold))
-                Text("Langganan ${plan.label.lowercase()}", style = textStyle(13, color = AppColors.Muted))
+                Text(
+                    "${if (renew) "Perpanjang" else "Langganan"} ${plan.label.lowercase()}",
+                    style = textStyle(13, color = AppColors.Muted),
+                )
             }
             Text(price, style = textStyle(18, FontWeight.ExtraBold))
         }

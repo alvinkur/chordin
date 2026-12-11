@@ -64,14 +64,13 @@ val BottomBarSpace = 120.dp
 @Composable
 fun TabScaffold(
     selected: Tab,
-    premium: Boolean,
     onSelect: (Tab) -> Unit,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
         content()
-        BottomBar(selected, premium, onSelect, Modifier.align(Alignment.BottomCenter))
+        BottomBar(selected, onSelect, Modifier.align(Alignment.BottomCenter))
         overlay()
     }
 }
@@ -79,12 +78,10 @@ fun TabScaffold(
 @Composable
 fun BottomBar(
     selected: Tab,
-    premium: Boolean,
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // User Premium tidak melihat tab Plus
-    val tabs = Tab.entries.filter { !(premium && it == Tab.Plus) }
+    val tabs = Tab.entries
     Box(
         modifier
             .navigationBarsPadding()
@@ -101,13 +98,11 @@ fun BottomBar(
         )
         Row(Modifier.fillMaxSize()) {
             tabs.forEach { tab ->
-                // Saat Premium, Profile mengisi dua slot agar Belajar tetap di tengah
-                val slots = if (premium && tab == Tab.Profile) 2f else 1f
                 BottomItem(
                     tab = tab,
                     selected = tab == selected,
                     onClick = { onSelect(tab) },
-                    modifier = Modifier.weight(slots).fillMaxHeight(),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
         }

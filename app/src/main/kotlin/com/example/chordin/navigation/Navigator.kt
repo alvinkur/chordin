@@ -31,12 +31,13 @@ class Navigator(initial: List<Route>) {
         stack.addAll(routes)
     }
 
-    fun openTab(tab: Tab) {
+    /** Tab Plus membuka halaman status untuk akun [premium], dan halaman berlangganan untuk akun Free. */
+    fun openTab(tab: Tab, premium: Boolean = false) {
         val route = when (tab) {
             Tab.Home -> Route.Home
             Tab.Library -> Route.Library
             Tab.Learn -> Route.Learn()
-            Tab.Plus -> Route.Subscribe()
+            Tab.Plus -> if (premium) Route.PremiumStatus else Route.Subscribe()
             Tab.Profile -> Route.Profile
         }
         if (route == Route.Home) reset(Route.Home) else reset(Route.Home, route)
