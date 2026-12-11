@@ -47,6 +47,7 @@ import com.example.chordin.data.model.FretboardQuad
 import com.example.chordin.data.model.NormPoint
 import com.example.chordin.feature.learn.camera.CameraBackground
 import com.example.chordin.feature.learn.camera.CameraPanel
+import com.example.chordin.feature.learn.camera.drawFretGrid
 import com.example.chordin.feature.learn.camera.CameraTopBar
 
 private val CORNER_LABELS = listOf("Nut, senar 6", "Nut, senar 1", "Fret 5, senar 6", "Fret 5, senar 1")
@@ -184,11 +185,14 @@ private fun CalibrationOverlay(
                 close()
             }
             drawPath(quad, AppColors.Purple.copy(alpha = 0.18f))
+            // Kotak kalibrasi: grid fret dan senar ikut bergeser saat titik digeser, supaya bisa dicocokkan
+            // dengan fret asli di kamera.
+            drawFretGrid(FretboardQuad(points.map { NormPoint(it.x, it.y) }))
         }
         // Urutan keliling: 1, 2, 4, 3
         listOf(0 to 1, 1 to 3, 3 to 2, 2 to 0).forEach { (from, to) ->
             if (from < placed && to < placed) {
-                drawLine(AppColors.Yellow, at(from), at(to), 2.dp.toPx(), pathEffect = dash)
+                drawLine(AppColors.Yellow, at(from), at(to), 2.5.dp.toPx(), pathEffect = if (placed == 4) null else dash)
             }
         }
         for (index in 0..3) {
