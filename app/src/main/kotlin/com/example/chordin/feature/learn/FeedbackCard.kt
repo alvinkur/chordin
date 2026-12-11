@@ -66,17 +66,17 @@ fun FeedbackCard(
     }
 
     Column(
-        Modifier.padding(horizontal = 14.dp, vertical = 14.dp).fillMaxWidth()
+        Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth()
             .sticker(
                 RoundedCornerShape(28.dp), AppColors.Surface, shadow = 4.dp,
                 shadowColor = if (perfect) AppColors.Green else AppColors.Purple,
             )
-            .padding(18.dp),
+            .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
-                style = textStyle(21, FontWeight.ExtraBold, lineHeight = 27),
+                style = textStyle(18, FontWeight.ExtraBold, lineHeight = 23),
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -85,9 +85,9 @@ fun FeedbackCard(
                 style = textStyle(13, color = AppColors.Muted),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Box(
-            Modifier.fillMaxWidth().height(14.dp)
+            Modifier.fillMaxWidth().height(12.dp)
                 .sticker(CircleShape, AppColors.PurpleSoft, borderWidth = 1.dp),
         ) {
             Box(
@@ -95,7 +95,7 @@ fun FeedbackCard(
                     .background(if (perfect) AppColors.Green else AppColors.Purple),
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         if (perfect) {
             Text(
                 if (songMode) "Bentuk chord ditahan stabil. Lanjut ke chord berikutnya."
@@ -117,21 +117,19 @@ fun FeedbackCard(
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                dots.forEach { dot ->
-                    FingerRow(dot, stateOf(dot.finger, phase, evaluation))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                dots.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { dot ->
+                            FingerCell(dot, stateOf(dot.finger, phase, evaluation), Modifier.weight(1f))
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
-            if (phase == DetectPhase.Searching) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Cahaya terang dan jarak 40-60 cm bikin tangan lebih mudah terbaca.",
-                    style = textStyle(13, color = AppColors.Muted, lineHeight = 18),
-                )
-            }
         }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val first = Modifier.weight(1.12f)
             val second = Modifier.weight(1f)
             if (perfect && !songMode) {
@@ -175,54 +173,50 @@ private fun stateOf(
 }
 
 @Composable
-private fun FingerRow(dot: Dot, state: FingerState) {
+private fun FingerCell(dot: Dot, state: FingerState, modifier: Modifier = Modifier) {
     val position = "senar ${dot.stringNumber}, fret ${dot.fret}"
     val unknown = state == FingerState.Unknown
     val wrong = state == FingerState.NotPressed || state == FingerState.OffTarget
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 34.dp)
+        modifier.heightIn(min = 40.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (wrong) AppColors.RedSoft else AppColors.Background)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(18.dp).sticker(
+            Modifier.size(16.dp).sticker(
                 CircleShape,
                 dot.finger.color.copy(alpha = if (unknown) 0.45f else 1f),
                 borderColor = if (unknown) AppColors.Muted else AppColors.Ink,
                 borderWidth = 1.dp,
             ),
         )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            dot.finger.label,
-            style = textStyle(14, FontWeight.Bold, if (unknown) AppColors.Muted else AppColors.Ink),
-            maxLines = 1,
-            modifier = Modifier.width(84.dp),
-        )
-        Text(
-            when (state) {
-                FingerState.OffTarget -> "geser ke $position"
-                FingerState.NotPressed -> "tekan jari ini"
-                else -> position
-            },
-            style = textStyle(13, color = if (wrong) AppColors.Red else AppColors.Muted),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        when (state) {
-            FingerState.Unknown -> Text(
-                "belum terdeteksi",
-                style = textStyle(11, FontWeight.Bold, AppColors.Muted),
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                dot.finger.label,
+                style = textStyle(13, FontWeight.Bold, if (unknown) AppColors.Muted else AppColors.Ink),
                 maxLines = 1,
             )
+            Text(
+                when (state) {
+                    FingerState.OffTarget -> "geser: $position"
+                    FingerState.NotPressed -> "tekan jari ini"
+                    else -> position
+                },
+                style = textStyle(11, color = if (wrong) AppColors.Red else AppColors.Muted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        when (state) {
+            FingerState.Unknown -> Unit
             FingerState.Correct -> Icon(
-                AppIcons.Check, "Pas", Modifier.size(20.dp), tint = AppColors.GreenText,
+                AppIcons.Check, "Pas", Modifier.size(18.dp), tint = AppColors.GreenText,
             )
             FingerState.NotPressed, FingerState.OffTarget -> Icon(
-                AppIcons.Close, "Belum pas", Modifier.size(20.dp), tint = AppColors.Red,
+                AppIcons.Close, "Belum pas", Modifier.size(18.dp), tint = AppColors.Red,
             )
         }
     }

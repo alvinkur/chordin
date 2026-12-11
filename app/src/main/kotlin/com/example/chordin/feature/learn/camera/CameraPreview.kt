@@ -152,11 +152,15 @@ fun CameraPreview(
                 }
 
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
+                val camera = cameraProvider.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_FRONT_CAMERA,
                     *useCases.toTypedArray(),
                 )
+                // Sudut pandang terlebar: kalau kamera depan punya zoom di bawah 1x (lensa lebar), pakai itu.
+                // Preview dan analisis memakai zoom yang sama, jadi koordinat landmark tetap pas.
+                val minZoom = camera.cameraInfo.zoomState.value?.minZoomRatio
+                if (minZoom != null && minZoom < 1f) camera.cameraControl.setZoomRatio(minZoom)
             }.onFailure { if (!disposed.get()) currentOnError(it) }
         }, ContextCompat.getMainExecutor(context))
 
