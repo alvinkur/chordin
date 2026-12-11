@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +49,10 @@ import com.example.chordin.data.model.Song
 import com.example.chordin.data.repository.LocalRepositories
 import com.example.chordin.data.repository.Repositories
 import com.example.chordin.feature.learn.FeedbackCard
-import com.example.chordin.feature.learn.tracking.ChordEvaluator
+import com.example.chordin.feature.learn.tracking.ChordEvaluation
 import com.example.chordin.feature.learn.tracking.HandPose
 import com.example.chordin.feature.learn.tracking.HandTracker
+import com.example.chordin.feature.learn.tracking.PracticeTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
@@ -60,14 +60,12 @@ import kotlinx.coroutines.withContext
 
 enum class DetectPhase { Searching, Adjusting, Matched }
 
-/** Jumlah frame berturut-turut yang harus cocok sebelum dianggap Perfect. */
-private const val STABLE_FRAMES = 10
-
 /**
  * Latihan chord dengan pelacakan tangan sungguhan.
  *
- * HandTracker membaca pose 21 landmark, [ChordEvaluator] menilai tiap jari, dan chord
- * baru dianggap pas setelah [STABLE_FRAMES] frame berturut-turut cocok.
+ * HandTracker membaca pose 21 landmark, [PracticeTracker] menilai tiap jari (homografi
+ * fretboard + penghalusan), dan chord baru dianggap pas setelah beberapa frame berturut-turut
+ * cocok (lihat TrackerConfig.HOLD_FRAMES).
  */
 @Composable
 fun CameraScreen(
@@ -96,15 +94,15 @@ fun CameraScreen(
 
     var pose by remember { mutableStateOf<HandPose?>(null) }
     var phase by remember { mutableStateOf(DetectPhase.Searching) }
-    var streak by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
     var tracker by remember { mutableStateOf<HandTracker?>(null) }
     val holder = remember { TrackerHolder() }
     val context = LocalContext.current
 
-    val evaluation = remember(pose, chord, practice.calibration) {
-        ChordEvaluator.evaluate(pose, chord, practice.calibration)
+    val session = remember(chord, practice.calibration) {
+        PracticeTracker(chord, practice.calibration)
     }
+    var evaluation by remember { mutableStateOf<ChordEvaluation?>(null) }
 
     LaunchedEffect(Unit) {
         val created = withContext(NonCancellable + Dispatchers.IO) {
@@ -136,20 +134,18 @@ fun CameraScreen(
     }
 
     LaunchedEffect(index) {
-        streak = 0
+        session.reset()
+        evaluation = null
         phase = DetectPhase.Searching
     }
 
-    LaunchedEffect(pose) {
-        if (pose == null) {
-            streak = 0
-            phase = DetectPhase.Searching
-        } else if (!chord.isBarre && evaluation?.matched == true) {
-            streak += 1
-            phase = if (streak >= STABLE_FRAMES) DetectPhase.Matched else DetectPhase.Adjusting
-        } else {
-            streak = 0
-            phase = DetectPhase.Adjusting
+    LaunchedEffect(pose, session) {
+        val output = session.process(pose)
+        evaluation = output.evaluation
+        phase = when {
+            pose == null -> DetectPhase.Searching
+            !chord.isBarre && output.perfect -> DetectPhase.Matched
+            else -> DetectPhase.Adjusting
         }
     }
 
@@ -236,7 +232,8 @@ fun CameraScreen(
             },
             onOtherChord = onOtherChord,
             onRepeat = {
-                streak = 0
+                session.reset()
+                evaluation = null
                 phase = DetectPhase.Searching
                 pose = null
             },
